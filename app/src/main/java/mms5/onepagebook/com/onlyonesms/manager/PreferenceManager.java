@@ -2,10 +2,16 @@ package mms5.onepagebook.com.onlyonesms.manager;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
+
+import androidx.security.crypto.EncryptedSharedPreferences;
+import androidx.security.crypto.MasterKey;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -36,6 +42,8 @@ public class PreferenceManager {
     private static final String KEY_TOPICS = "com.onlyonesms.PreferenceManager.topics";
 
     private static SharedPreferences pref;
+    // Phase 3: 민감한 데이터용 암호화된 SharedPreferences
+    private static SharedPreferences encryptedPref;
     private static PreferenceManager instance;
 
     public static PreferenceManager getInstance(Context context) {
@@ -45,11 +53,36 @@ public class PreferenceManager {
                     pref = android.preference.PreferenceManager.getDefaultSharedPreferences(context);
                 }
 
+                if (encryptedPref == null) {
+                    encryptedPref = createEncryptedPrefs(context);
+                }
+
                 instance = new PreferenceManager();
             }
         }
 
         return instance;
+    }
+
+    // Phase 3: EncryptedSharedPreferences 생성
+    private static SharedPreferences createEncryptedPrefs(Context context) {
+        try {
+            MasterKey masterKey = new MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build();
+
+            return EncryptedSharedPreferences.create(
+                    context,
+                    "encrypted_prefs",
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            );
+        } catch (GeneralSecurityException | IOException e) {
+            Log.e("PreferenceManager", "암호화된 SharedPreferences 생성 실패", e);
+            // Fallback to normal SharedPreferences
+            return context.getSharedPreferences("encrypted_prefs_fallback", Context.MODE_PRIVATE);
+        }
     }
 
     public void setUserId(String id) {
@@ -58,8 +91,9 @@ public class PreferenceManager {
         editor.apply();
     }
 
+    // Phase 3: 비밀번호 암호화 저장
     public void setUserPass(String pass) {
-        SharedPreferences.Editor editor = pref.edit();
+        SharedPreferences.Editor editor = encryptedPref.edit();
         editor.putString(KEY_USER_PASS, pass);
         editor.apply();
     }
@@ -68,8 +102,9 @@ public class PreferenceManager {
         return pref.getString(KEY_USER_ID, "");
     }
 
+    // Phase 3: 비밀번호 암호화 조회
     public String getUserPass() {
-        return pref.getString(KEY_USER_PASS, "");
+        return encryptedPref.getString(KEY_USER_PASS, "");
     }
 
     public void setUserJson(String userJson) {
@@ -92,10 +127,10 @@ public class PreferenceManager {
     public String getUseJson() {
         return pref.getString(KEY_USER_JSON, "");
     }
-    // 웹동시 로그인 체크
-    public String getKeyWebLoginToken() {return pref.getString(KEY_WEB_LOGIN_TOKEN, "");}
+    // Phase 3: 웹로그인 토큰 암호화
+    public String getKeyWebLoginToken() {return encryptedPref.getString(KEY_WEB_LOGIN_TOKEN, "");}
     public void setKeyWebLoginToken(String token) {
-        SharedPreferences.Editor editor = pref.edit();
+        SharedPreferences.Editor editor = encryptedPref.edit();
         editor.putString(KEY_WEB_LOGIN_TOKEN, token);
         editor.apply();
     }
@@ -193,24 +228,25 @@ public class PreferenceManager {
         RetrofitManager.retrofitCall(context);
     }
 
+    // Phase 3: 토큰 암호화
     public String getToken() {
-        return pref.getString(KEY_TOKEN, "");
+        return encryptedPref.getString(KEY_TOKEN, "");
     }
 
     public void setToken(String token) {
-        SharedPreferences.Editor editor = pref.edit();
+        SharedPreferences.Editor editor = encryptedPref.edit();
         editor.putString(KEY_TOKEN, token);
         editor.apply();
     }
 
     public void setServerToken(String token) {
-        SharedPreferences.Editor editor = pref.edit();
+        SharedPreferences.Editor editor = encryptedPref.edit();
         editor.putString(KEY_TOKEN_SERVER, token);
         editor.apply();
     }
 
     public String getServerToken() {
-        return pref.getString(KEY_TOKEN_SERVER, "");
+        return encryptedPref.getString(KEY_TOKEN_SERVER, "");
     }
 
     public String getSiteIam() {

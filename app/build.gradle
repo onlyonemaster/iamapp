@@ -159,6 +159,9 @@ dependencies {
     implementation 'com.google.mlkit:vision-common:17.0.0'  // 최신 버전
     implementation "androidx.window:window:1.2.0"
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.6.2"
+
+    // Phase 3: SharedPreferences 암호화
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
 }
 
 apply plugin: 'com.google.gms.google-services'
