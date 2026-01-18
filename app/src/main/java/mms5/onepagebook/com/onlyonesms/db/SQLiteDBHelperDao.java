@@ -55,13 +55,13 @@ public class SQLiteDBHelperDao extends SQLiteOpenHelper {
 	// 모든 Contact 정보 가져오기
 	public List<CallConfigurationVo> getAllConfigurationVo(long date ) {
 		List<CallConfigurationVo> contactList = new ArrayList<CallConfigurationVo>();
-		// Select All Query
-		String selectQuery = null;
+		// Select All Query - Phase 1: SQL Injection 방어 (Parameterized Query)
+		String selectQuery = "SELECT  * FROM " + TABLE_MEMBER_DATA + " WHERE "+KEY_DATE +">=?";
 		int callPageNum = 1000;
-		selectQuery = "SELECT  * FROM " + TABLE_MEMBER_DATA + " WHERE "+KEY_DATE +">=" +date;
 
 		SQLiteDatabase db = this.getWritableDatabase();
-		Cursor cursor = db.rawQuery(selectQuery, null);
+		String[] selectionArgs = new String[]{String.valueOf(date)};
+		Cursor cursor = db.rawQuery(selectQuery, selectionArgs);
 
 		// looping through all rows and adding to list
 		if (cursor.moveToFirst()) {
@@ -85,17 +85,20 @@ public class SQLiteDBHelperDao extends SQLiteOpenHelper {
 
 	public boolean getConfigurationVo(long date , String number , int type , String sendType) {
 		List<CallConfigurationVo> contactList = new ArrayList<CallConfigurationVo>();
-		// Select All Query
+		// Select All Query - Phase 1: SQL Injection 방어 (Parameterized Query)
 		String selectQuery = null;
+		String[] selectionArgs = null;
 
 		if(type == 1) {
-			selectQuery = "SELECT  * FROM " + TABLE_MEMBER_DATA + " WHERE "+KEY_NUMBER +"='" +number + "' AND " + KEY_STATUS + "=" + 0 + " AND " + KEY_SEND_TYPE + "='" + sendType+ "'";
+			selectQuery = "SELECT  * FROM " + TABLE_MEMBER_DATA + " WHERE "+KEY_NUMBER +"=? AND " + KEY_STATUS + "=? AND " + KEY_SEND_TYPE + "=?";
+			selectionArgs = new String[]{number, "0", sendType};
 		} else {
-			selectQuery = "SELECT  * FROM " + TABLE_MEMBER_DATA + " WHERE "+KEY_DATE +">=" +date + " AND " + KEY_NUMBER + "='" + number + "' AND " + KEY_STATUS + "=" + 0 + " AND " + KEY_SEND_TYPE + "='" + sendType+ "'";
+			selectQuery = "SELECT  * FROM " + TABLE_MEMBER_DATA + " WHERE "+KEY_DATE +">=? AND " + KEY_NUMBER + "=? AND " + KEY_STATUS + "=? AND " + KEY_SEND_TYPE + "=?";
+			selectionArgs = new String[]{String.valueOf(date), number, "0", sendType};
 		}
 
 		SQLiteDatabase db = this.getWritableDatabase();
-		Cursor cursor = db.rawQuery(selectQuery, null);
+		Cursor cursor = db.rawQuery(selectQuery, selectionArgs);
 
 		boolean resultRow = false;
 		if (cursor.moveToFirst()) {

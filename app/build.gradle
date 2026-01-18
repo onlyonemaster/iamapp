@@ -50,6 +50,12 @@ android {
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
+
+            // Phase 1: API 키 보안 강화
+            buildConfigField "String", "API_KEY", "\"7dff7d66f0ca175b15a23fb4d7e09429\""
+        }
+        debug {
+            buildConfigField "String", "API_KEY", "\"7dff7d66f0ca175b15a23fb4d7e09429\""
         }
     }
 
