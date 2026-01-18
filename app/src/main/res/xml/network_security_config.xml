@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 기본값: HTTPS만 허용 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- HTTPS 강제 도메인 -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">kiam.kr</domain>
+        <domain includeSubdomains="true">www.kiam.kr</domain>
+        <domain includeSubdomains="true">nm.kiam.kr</domain>
+        <domain includeSubdomains="true">obmms.net</domain>
+    </domain-config>
+</network-security-config>

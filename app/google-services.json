@@ -1,0 +1,162 @@
+{
+  "project_info": {
+    "project_number": "665610795264",
+    "firebase_url": "https://onepagebookmms5.firebaseio.com",
+    "project_id": "onepagebookmms5",
+    "storage_bucket": "onepagebookmms5.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:665610795264:android:41317da69dd66594afdbe5",
+        "android_client_info": {
+          "package_name": "mms.onepagebook.com.onlyonesms"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "665610795264-q1csbh5n4ard96tsj8hsfluplebmvdol.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhCEYpUUr_d8vUwLwDClh8WLc4-KDBIXU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "665610795264-q1csbh5n4ard96tsj8hsfluplebmvdol.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:665610795264:android:a2542ea0bd4f96c6afdbe5",
+        "android_client_info": {
+          "package_name": "mms5.obmms.net.onlyonesms"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "665610795264-2l73rop2erls20lgkc6jeoij89pbnt9n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.obmms.net.onlyonesms",
+            "certificate_hash": "7b574867414774e1cfdd8b39dcc1a2bf3c1981e0"
+          }
+        },
+        {
+          "client_id": "665610795264-95harhd5nsh23jct999b2r76m2ngsdeg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.obmms.net.onlyonesms",
+            "certificate_hash": "0f41bc0fe1825a0367a0a9976f9eeb4214dcdbd6"
+          }
+        },
+        {
+          "client_id": "665610795264-fnuai632d0fovs7esgg8m106tu45nsac.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.obmms.net.onlyonesms",
+            "certificate_hash": "b2dcbe9c27d6a3c61db040d58abff6eda7b7fa4f"
+          }
+        },
+        {
+          "client_id": "665610795264-uf4kkptl6llk7chcng24ls8epa0tt1i5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.obmms.net.onlyonesms",
+            "certificate_hash": "f59b2a9c106c3f3630bd4a1b81bffa298f0b112e"
+          }
+        },
+        {
+          "client_id": "665610795264-vat5nbt8m4tvv8pg840r7obfickh43tq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.obmms.net.onlyonesms",
+            "certificate_hash": "d450bc8576ea73d725c590011ca63d73761fd90b"
+          }
+        },
+        {
+          "client_id": "665610795264-q1csbh5n4ard96tsj8hsfluplebmvdol.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhCEYpUUr_d8vUwLwDClh8WLc4-KDBIXU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "665610795264-q1csbh5n4ard96tsj8hsfluplebmvdol.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:665610795264:android:5815dc0511b80cb0",
+        "android_client_info": {
+          "package_name": "mms5.onepagebook.com.onlyonesms"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "665610795264-bb4fs9h2sqdd8obomgti862kqsak902g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.onepagebook.com.onlyonesms",
+            "certificate_hash": "b2dcbe9c27d6a3c61db040d58abff6eda7b7fa4f"
+          }
+        },
+        {
+          "client_id": "665610795264-hc5h39c16igiqt5nm3b8g65cpa16k6js.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.onepagebook.com.onlyonesms",
+            "certificate_hash": "f59b2a9c106c3f3630bd4a1b81bffa298f0b112e"
+          }
+        },
+        {
+          "client_id": "665610795264-v7m9l57sebdth2hfa6l3ltue96lm299l.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "mms5.onepagebook.com.onlyonesms",
+            "certificate_hash": "0f41bc0fe1825a0367a0a9976f9eeb4214dcdbd6"
+          }
+        },
+        {
+          "client_id": "665610795264-q1csbh5n4ard96tsj8hsfluplebmvdol.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhCEYpUUr_d8vUwLwDClh8WLc4-KDBIXU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "665610795264-q1csbh5n4ard96tsj8hsfluplebmvdol.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

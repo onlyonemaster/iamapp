@@ -1,0 +1,311 @@
+<resources>
+<!--    <string name="app_name">IAMOnlyone</string>-->
+    <string name="app_name">.IAM.\n아이엠플랫폼</string>
+    <string name="app_name_munja">온리원문자</string>
+    <string name="notification_channel_alarm_description">IAMOnlyone 알림 채널입니다.</string>
+    <string name="default_notification_channel_id">mms5.onepagebook.com.onlyonesms.manager.PushManager.alarm</string>
+    <string name="label_id">아이디</string>
+    <string name="label_pw">비밀번호</string>
+    <string name="label_login">로그인</string>
+    <string name="label_sign_up">회원가입</string>
+    <string name="title_sub_login">큐레이션과 자동홍보시스템을 경험하세요</string>
+    <string name="title_sub">스마트폰 문자를 PC와 연동해 발송</string>
+    <string name="title_login">통합 로그인하기</string>
+    <string name="title_main">문자발송관리</string>
+    <string name="auto_login">자동 로그인</string>
+    <string name="with_web_login">웹과 동시 로그인</string>
+    <string name="privacy_policy"><u>개인정보처리정책</u></string>
+    <string name="msg_please_type_id">아이디를 입력해주세요.</string>
+    <string name="msg_please_type_pw">비밀번호를 입력해주세요.</string>
+    <string name="main_new_text1">-앱에서 발송시 문자의 발신내역 유지/삭제 선택</string>
+    <string name="main_new_text2">-앱 발송통계 : 앱에서 문자 발송한 통계\n[데일리문자, 폰-PC문자, 콜백문자,원스텝문자]\n-폰 발송통계 : 폰에서 직접 발송한 문자 통계\n-총 발송통계 : 앱+폰 발송 통계 합계</string>
+    <string name="main_new_text3">구분</string>
+    <string name="main_new_text4">당일</string>
+    <string name="main_new_text5">당월</string>
+
+
+    <string name="login_guide1">온리원문자앱 로그인 안내</string>
+    <string name="login_guide2">1.아이디 : 소유폰ID와 추가폰ID 중 선택하세요.</string>
+    <string name="login_guide3">* 소유폰ID : 내가 가입한 계정의 로그인 ID</string>
+    <string name="login_guide4">* 추가폰ID : 타인 계정에 문자만 추가할 경우, 타인 계정의 로그인 ID</string>
+    <string name="login_guide5">2.비밀번호 : 해당 계정의 PW를 입력하세요.</string>
+
+    <string name="login_desc1">IAM 소개</string>
+    <string name="login_desc2">명함을 기반으로 SNS와 포털의 콘텐츠를 자동을 크롤링해 큐레이션하며, 자동홍보플랫폼과 통합해 인바운드와 아웃바운드 홍보기능을 가진 자동화 큐레이션 SNS입니다.</string>
+    <string name="login_desc3">IAM 기능</string>
+    <string name="login_desc4">-모바일명함, 인맥관리, 랜딩페이지, 홈페이지 기능\n-콘텐츠 자동큐레이션, 콘텐츠 SNS 기능\n-콜백문자, 데일리문자, 폰-PC문자, 원스텝문자 기능</string>
+
+    <string name="log_desc1">PC-폰 문자발송시스템에서는 폰사용과 통신환경에 따라 발송이 되지 않을수 있습니다.</string>
+    <string name="log_desc2">이렇게 문자발송이 되지 않는 경우 그 원인을 알기 위해서는 로그자료가 필요합니다.</string>
+    <string name="log_desc3"><![CDATA[<font color="#000000">하지만 로그수집은 폰의 저장공간을 사용하기때문에 </font><font color="#ff0000">5일간의 로그만 저장하고 이전 로그는 자동으로 삭제</font><font color="#000000">하고 있습니다.</font>]]></string>
+    <string name="log_desc4">혹시 폰문자발송의 문제로 로그분석이 필요하신 분은 아래 로그분석 신청을 클릭해주세요.</string>
+    <string name="log_desc5"><![CDATA[로그분석은 개발자에게 보내서 분석의뢰를 해야하므로 <b><font color="#ff0000"> 유료 </font></b>입니다. 단, 앱자체의 오류일 경우는 비용을 환불해드립니다.]]></string>
+
+    <string name="join_guide">* 계정이 없으면 회원가입 하세요.</string>
+    <string name="join">회원가입</string>
+    <string name="find">ID/PW 찾기</string>
+
+    <string name="term_cancel">취소</string>
+    <string name="term_agree">동의합니다.</string>
+    <string name="msg_no_usim">해당폰은 USIM이 없어 사용할수 없습니다.\n만약 정상적으로 개통된 폰이라면 다시 실행해 주세요.</string>
+    <string name="msg_success_to_log_in">로그인 되었습니다.</string>
+    <string name="msg_fail_to_log_in_1">패스워드가 틀렸습니다. </string>
+    <string name="msg_fail_to_log_in_2">가입되지 않은 ID 입니다.</string>
+    <string name="msg_fail_to_log_in_3">해당 번호는 이미 등록되었습니다.</string>
+    <string name="msg_fail_to_log_in_4">결제내역이 없습니다.</string>
+    <string name="msg_fail_to_log_in_5">결제된 기부폰이 없습니다. </string>
+    <string name="msg_fail_to_log_in">로그인 실패 하였습니다.</string>
+    <string name="title_activity_main">MainActivity</string>
+    <string name="desc">
+        온리원문자 어플을 설치해주셔서 감사합니다.\n\n
+        1. 이 페이지가 보이면 휴대폰에 문자앱 설치가 정상적으로 완료된 것입니다.\n
+        2. 오늘 발송문자량과 이달 발송문자량은 본 어플을 통해 발송된 문자량 입니다.\n
+        3. 본 어플 사용을 중단하실 때는 환경설정>애플리케이션 관리에서 삭제하시면 됩니다.</string>
+    <string name="desc1">온리원문자 어플을 설치해주셔서 감사합니다.</string>
+    <string name="desc2">문자발송건수확인\n오늘 및 이달 발송한 문자건수의 확인</string>
+    <string name="desc3">로그아웃 기능\n앱에서 로그아웃을 해도 아이엠이나 웹페이지에서는\n로그아웃이 되지 않습니다.</string>
+    <string name="desc4">주의사항\n휴대폰등록변경시 발송했던 문자량 데이터가\n초기화되어 추가발송될 수 있으니 유의하세요.</string>
+    <string name="label_today_sms_count">오늘 발송 문자량</string>
+    <string name="label_month_sms_count">이달 발송 문자량</string>
+
+    <string name="new_label1">앱 발송 통계</string>
+    <string name="new_label2">폰 발송 통계</string>
+    <string name="new_label3">총 발송 통계</string>
+    <string name="new_label4">발신문자내역</string>
+
+
+    <string name="label_app_sms_count">앱 발송 통계</string>
+    <string name="label_phone_sms_count">폰 발송 통계</string>
+    <string name="label_all_sms_count">총 발송 통계</string>
+
+    <string name="label_phone_number">휴대폰 번호</string>
+    <string name="unit_sms">건</string>
+    <string name="action_logging">log</string>
+    <string name="term_confirm">변경</string>
+    <string name="msg_default_app">온리원문자 앱을 사용하기위해서는,\온리원문자 앱을 기본 문자 앱으로\n설정해주셔야합니다.</string>
+    <string name="term_not_allow">변경하지 않음</string>
+    <string name="term_making_default">기본 문자 앱으로 바꾸기</string>
+    <string name="mgs_default_app">현재 기본 앱입니다.</string>
+    <string name="go_to_another_sms_app">내 문자 작성</string>
+    <string name="msg_processing_sending_mms">문자를 보내는 중입니다.</string>
+    <string name="u_can_use_this_app">온리원문자앱을 사용하실 수 있습니다.</string>
+    <string name="phone_change">logout</string>
+
+    <string name="callback_msg_service">콜백문자 이용</string>
+    <string name="msg_box_confirm">내 문자 확인</string>
+    <string name="use_check">사용여부</string>
+    <string name="use">사용</string>
+    <string name="not_use">미사용</string>
+    <string name="callback_msg_reg">콜백 메시지 작성/삭제</string>
+    <string name="callback_msg_address">콜백 주소록 설정</string>
+    <string name="confirm">확인</string>
+    <string name="ok">확인</string>
+    <string name="iam_service">아이엠 이용</string>
+    <string name="callback_msg_reg2">콜백제외 대상 등록/관리</string>
+
+    <string name="callback_msg_setting">콜백문자 사용 설정하기</string>
+    <string name="use_on_text_recv">문자수신 콜백사용</string>
+    <string name="use_on_call_recv">전화수신 선택콜백</string>
+    <string name="use_on_call_send">전화발신 선택콜백</string>
+    <string name="call_recv_auto_callback">전화수신 자동콜백</string>
+    <string name="text_recv_auto_callback">문자수신 자동콜백</string>
+    <string name="callback_write">콜백작성</string>
+    <string name="callback_write_desc">샘플은 삭제하지 마세요.\n서비스 일부 작동하지 않을수 있습니다.</string>
+    <string name="callback_count_text">자동콜백 발송횟수 설정하기</string>
+    <string name="callback_count_text1">▶발송횟수설정 : 같은 번호로 콜백이 가는 횟수\nEX)월1회: 같은 번호에 월 1회만 콜백이 발송됨</string>
+
+
+    <string name="callback_cancel">발송취소</string>
+    <string name="choice_msg">메시지 선택</string>
+
+
+    <string name="Iam_callback">IAM전용 자동콜백</string>
+
+    <string name="callback_desc1">전화수신 선택콜백\n\n전화를 받은 후 통화가가 끝나면 나오는 콜백창에서 선택하여 콜백을 발송하는 기능입니다.</string>
+    <string name="callback_desc2">전화발신 선택콜백 : 전화를 받아 통화한 후 그 때 콜백문자를 선택하여 발송하는 기능입니다.</string>
+    <string name="callback_desc3">전화발신 선택콜백\n\n전화를 걸은 후 통화가 끝나면 나오는 콜백창에서 선택하여 콜백을 발송하는 기능입니다.</string>
+    <string name="callback_desc4">문자수신 자동발송 : 문자를 수신하고 나면 미리 선택한 콜백문자를 자동으로 발송하는 기능입니다.</string>
+    <string name="callback_desc5">▶자동콜백 : 전화 또는 문자 수신되면 미리 선택한 콜백이 자동으로 발송되는 서비스</string>
+    <string name="callback_desc6">▶선택콜백 : 전화 수신 또는 발신된 후에 미리 작성된 콜백을 선택해서 번호별로 발송하는 서비스</string>
+    <string name="callback_desc7">3.발송횟수 : 같은 번호에 콜백문자가 가는 횟수를 의미합니다.</string>
+    <string name="please_choice_msg">전화수신 자동콜백을 선택하셨습니다.\n자동으로 보낼 메시지를 선택하셔야 합니다.</string>
+    <string name="please_choice_ms1g">문자수신 자동콜백을 선택하셨습니다.\n자동으로 보낼 메시지를 선택하셔야 합니다.</string>
+    <string name="callback_title_sub">문자수신 또는 전화통화 후에 좋은 인상을 남기는</string>
+    <string name="auto_callback_title_sub">전화와 문자 모두 자동/선택으로 콜백하다</string>
+    <string name="callback_title_main">콜백발송관리</string>
+    <string name="callback_desc">콜백메시지 작성 후 콜백기능과 메시지를 선택하면 휴대폰의 무료문자로 콜백이 발송됩니다.</string>
+
+
+
+
+
+
+    <string name="connect_service">접속 서비스</string>
+    <string name="choose_connect_service">접속 서비스를 선택하세요</string>
+    <string name="msg_please_service_point">접속 서비스를 선택해주세요</string>
+
+    <string name="tab_1">수신</string>
+    <string name="tab_2">부재중</string>
+    <string name="tab_3">발신</string>
+    <string name="delete">삭제</string>
+    <string name="update">수정</string>
+    <string name="send">발송</string>
+    <string name="choice">선택</string>
+    <string name="start_time">시작 시간</string>
+    <string name="end_time">종료 시간</string>
+    <string name="send_type">발송 방법</string>
+    <string name="send_option">같은 번호 발송옵션</string>
+    <string name="img_del">이미지 삭제</string>
+    <string name="img_load">이미지 업로드</string>
+    <string name="img_box">이미지 보관함</string>
+    <string name="ad">광고</string>
+    <string name="all_day">하루 종일</string>
+    <string name="send_abs">부재중 발신</string>
+    <string name="adoption">적용</string>
+    <string name="msg_reg">메시지 등록</string>
+    <string name="please_reg_msg">메시지가 등록되어 있지 않습니다.\n메시지를 등록해주세요.</string>
+    <string name="save">저장</string>
+    <string name="cancel">취소</string>
+    <string name="photo_take">앨범에서 선택</string>
+    <string name="photo_capture">카메라 촬영</string>
+    <string name="donot_take_photo">촬영한 사진 데이터를 가져오지 못했습니다</string>
+    <string name="msg_save">메시지 저장</string>
+    <string name="msg_box">메시지 보관함</string>
+    <string name="please_input_msg">메시지를 입력해주세요</string>
+    <string name="please_input_category">분야를 입력해주세요</string>
+    <string name="please_input_title">제목을 입력해주세요</string>
+    <string name="msg_setting">메시지 동작 설정</string>
+    <string name="send_type_setting">발송방법설정</string>
+    <string name="tab_1_type">수신 메시지</string>
+    <string name="tab_2_type">부재중 메시지</string>
+    <string name="tab_3_type">발신 메시지</string>
+    <string name="there_is_no_image">등록된 이미지가 없습니다</string>
+    <string name="msg_delete">메시지 삭제</string>
+    <string name="q_msg_delete">해당 메시지를 삭제하시겠습니까?</string>
+    <string name="img_delete">이미지 삭제</string>
+    <string name="q_img_delete">해당 이미지를 삭제하시겠습니까?</string>
+    <string name="callback_address_settings">콜백 주소록 설정</string>
+    <string name="callback_block_number">발송제한 번호</string>
+    <string name="callback_permit_number">발송허용 번호</string>
+    <string name="telnum_delete">전화번호 삭제</string>
+    <string name="q_telnum_delete">해당 전화번호를 삭제하시겠습니까?</string>
+    <string name="sended_msg">메시지를 보냈습니다</string>
+    <string name="updated_msg">메시지를 수정했습니다</string>
+    <string name="overlay_msg1">상위노출 앱으로 승인</string>
+    <string name="overlay_msg2">앗 잠깐만요!\n이 화면 꼭 다보고 따라 해야 해요.\n안그러면 앱기능이 안된답니다.\n잘따라 할수 있으면 확인누르세요.</string>
+
+    <string name="monday">월</string>
+    <string name="tuesday">화</string>
+    <string name="wednesday">수</string>
+    <string name="thursday">목</string>
+    <string name="friday">금</string>
+    <string name="saturday">토</string>
+    <string name="sunday">일</string>
+
+    <string name="log_title">[로그수집 안내]</string>
+    <string name="log_guide">PC-폰 문자발송시스템에서는 폰사용, 통신환경에 따라 발송오류가 자주 발생합니다\n\n이렇게 문자발송이 실패한 경우 로그자료를 다운받아 조사하여 어떤 오류였는지 확인하여 해결할 수 있습니다.\n\n하지만 로그수집은 폰의 저장공간을 사용하므로 가끔 저장된 로그자료를 삭제해야 합니다.</string>
+    <string name="log_send">로그 복사하기</string>
+    <string name="log_analysis">로그분석 안내</string>
+    <string name="analysis_desc1">분석비용 입금하기</string>
+    <string name="analysis_desc1_1">비용 : 건당 5천원</string>
+    <string name="analysis_desc1_2">입금처 : 스텐다드차타드은행(구,SC제일은행) 617-20-109431 온리원연구소</string>
+    <string name="analysis_desc2">로그정보 보내기</string>
+    <string name="analysis_desc2_1">담당자와 상의후로그정보 전송 결정을 하세요.</string>
+    <string name="analysis_desc2_2">로그분석 비용을 입금하세요.</string>
+    <string name="analysis_desc2_3">하단의 로그복사하기 버튼을 클릭한다.</string>
+    <string name="analysis_desc2_4">복사한 로그정보를 이메일, 카톡 등을 통해보내주세요.</string>
+    <string name="analysis_desc2_5">보내고 나서 담당자에게 알려주세요.</string>
+    <string name="analysis_desc2_6">영업일로 1-3일 이내에 분석하여 알려드립니다.</string>
+    <string name="log_delete">로그 삭제하기</string>
+    <string name="log_analysis_title">[로그분석 신청절차]</string>
+    <string name="log_on">로그기능 ON</string>
+    <string name="log_off">로그기능 OFF</string>
+    <string name="log_send_message">앱체크 로그 전달하기</string>
+
+    <string name="callback_sending_info">콜백 전송할 번호입니다.</string>
+
+    <string name="log_warning"></string>
+
+    <string name="dialog_text1">IAM앱 접근권한 허용</string>
+    <string name="dialog_text2">==필수 권한==\n
+                                (허용하지 않으면 앱 사용에 제한이 있습니다.)\n\n
+
+                                1.주소록 엑세스\n
+                                 -주소록 정보를 서버에 전송하여 , 전송내역의 관리와 발신자 식별을 위해 사용 됩니다.\n\n
+
+                                2.SMS 메세지 전송 및 보기\n
+                                 -단문 , 장문, 그림 문자의 전송을 위해 사용 됩니다.\n\n
+
+                                3.기기,사진, 미디어 , 파일 엑세스\n
+                                 -서버에서 받은 문자 내용 및 이미지를 저장하는데 사용 됩니다.\n\n
+
+                                4.문자 관리\n
+                                 -전송된 문자의 통계를 위해 사용 됩니다.\n\n
+
+                                5.통화기록의 엑세스\n
+                                 -통화 상대에게 문자 전송기능에 사용 됩니다.</string>
+    <string name="dialog_text3">접근 권한 허용</string>
+    <string name="dialog_text4">삭제상태로 변경할때에는 휴대폰의 와이파이를 OFF로 바꾼후에 문자를 발송해야 합니다.</string>
+    <string name="dialog_text5">변경</string>
+    <string name="dialog_text6">권한 허용하기</string>
+    <string name="dialog_text7">허용하기</string>
+    <string name="dialog_text8">다음</string>
+
+    <string name="card_dialog_text1">종이명함 정보입력</string>
+    <string name="card_dialog_text2">이름</string>
+    <string name="card_dialog_text3">직책</string>
+    <string name="card_dialog_text4">기관명</string>
+    <string name="card_dialog_text5">주소</string>
+    <string name="card_dialog_text6">전화1</string>
+    <string name="card_dialog_text7">전화2</string>
+    <string name="card_dialog_text8">휴대폰</string>
+    <string name="card_dialog_text9">팩스폰</string>
+    <string name="card_dialog_text10">이메일1</string>
+    <string name="card_dialog_text11">이메일2</string>
+    <string name="card_dialog_text12">메모</string>
+    <string name="card_dialog_text13">메모</string>
+    <string name="card_dialog_text14">텍스트보기</string>
+
+
+    <string name="camera_test1">명함 촬영 및 확인 안내</string>
+    <string name="camera_test2">-사각화면에 꽉 채운후에 선명하게 찍어주세요</string>
+    <string name="camera_test3">명함정보 확인</string>
+    <string name="camera_test4">-종이명함 촬영후에 체크박스 클릭하면 명함정보 편집창이 열립니다.\n-저편집창에서 항목정보를 최종 수정하고 저장하면 휴대폰 주소록에 해당 정보가 추가힙니다.</string>
+    <string name="camera_test5">명함촬영</string>
+    <string name="camera_test6">저장</string>
+    <string name="camera_test7">IAM가기</string>
+    <string name="camera_test8">명함리스트</string>
+    <string name="camera_test9">장치가 플래시를 지원하지 않습니다.</string>
+    <string name="camera_test10">알림</string>
+    <string name="camera_test11">명함을 가로로 놓고 , 정면으로 찍어주세요.</string>
+    <string name="camera_test12">실패되었습니다.</string>
+    <string name="camera_test13">명함이 저장되었습니다.</string>
+    <string name="camera_test14">명함이 삭제되었습니다.</string>
+    <string name="camera_test15">명함을 저장 먼저 해주세요.</string>
+    <string name="camera_test16">명함을 저장 먼저 해주세요.</string>
+    <string name="camera_test17">명함이 수정되었습니다.</string>
+    <string name="camera_test18">명함이 등록이 실패되었습니다.</string>
+    <string name="camera_test19">종이명함과 내용을 비교해서 정확하게 수정해주세요.\n수정후 저장하면 휴대폰 주소록에 저장됩니다.</string>
+    <string name="camera_test20">텍스트</string>
+    <string name="camera_test21">사진에서 인식된 내용이 없습니다.</string>
+    <string name="camera_test22">명함텍스트 정보</string>
+    <string name="camera_test23">AI로 분석중입니다 . . .</string>
+    <string name="camera_test24"><![CDATA[<font color="#99CC00">1</font><font color="#ffffff">개<br> 명함 등록이 완료되었습니다.</font>]]></string>
+
+
+    <string name="spam_comment"><![CDATA[<font color="#000000"><U>명함+</U></font>]]></string>
+
+
+    <string-array name="send_types">
+        <item>메시지 바로 전송</item>
+        <item>확인 후 전송</item>
+    </string-array>
+
+    <string-array name="send_options">
+        <item>중복발송 허용</item>
+        <item>하루 1회</item>
+        <item>일주일 1회</item>
+        <item>한달 1회</item>
+    </string-array>
+
+</resources>

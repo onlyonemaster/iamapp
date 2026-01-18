@@ -1,0 +1,1530 @@
+package mms5.onepagebook.com.onlyonesms;
+
+import static mms5.onepagebook.com.onlyonesms.common.Constants.EXTRA_FROM_DOOR;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CB_AUTO_MSG;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CB_AUTO_MSG2;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CB_AUTO_MSG3;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CB_MSG_CREATE_DATE;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CHECK1;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CHECK2;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CHECK3;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CHECK4;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_CHECK5;
+import static mms5.onepagebook.com.onlyonesms.common.Constants.PREF_SHORT_CARD_URL;
+
+import java.io.ByteArrayInputStream;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.app.DownloadManager;
+import android.app.role.RoleManager;
+import android.content.ActivityNotFoundException;
+import android.content.ContentProviderOperation;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.location.Location;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Parcelable;
+import android.provider.ContactsContract;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.telephony.SmsManager;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.CookieSyncManager;
+import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.AppCompatImageView;
+import androidx.appcompat.widget.AppCompatTextView;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import androidx.core.text.HtmlCompat;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.google.firebase.analytics.FirebaseAnalytics;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.firebase.messaging.FirebaseMessaging;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Random;
+
+import mms5.call.CallUtils;
+import mms5.onepagebook.com.onlyonesms.api.ApiCallback;
+import mms5.onepagebook.com.onlyonesms.api.Client;
+import mms5.onepagebook.com.onlyonesms.api.body.CardGetBody;
+import mms5.onepagebook.com.onlyonesms.api.body.LogoutBody;
+import mms5.onepagebook.com.onlyonesms.api.body.ShortCardResult;
+import mms5.onepagebook.com.onlyonesms.api.response.CardResult;
+import mms5.onepagebook.com.onlyonesms.api.response.DefaultResult;
+import mms5.onepagebook.com.onlyonesms.api.response.SampleMessageResult;
+import mms5.onepagebook.com.onlyonesms.camera.KYCCamera;
+import mms5.onepagebook.com.onlyonesms.common.Constants;
+import mms5.onepagebook.com.onlyonesms.db.AppDatabase;
+import mms5.onepagebook.com.onlyonesms.db.CallListConfigurationVo;
+import mms5.onepagebook.com.onlyonesms.db.SQLiteDBCallHelperDao;
+import mms5.onepagebook.com.onlyonesms.dialog.CommonDialog;
+import mms5.onepagebook.com.onlyonesms.manager.BusManager;
+import mms5.onepagebook.com.onlyonesms.manager.PreferenceManager;
+import mms5.onepagebook.com.onlyonesms.manager.RetrofitManager;
+import mms5.onepagebook.com.onlyonesms.util.Utils;
+
+/**
+ * Created by jeonghopark on 2020/03/02.
+ */
+public class HomeActivity extends AppCompatActivity {
+    private WebView mWebView;
+    private WebSettings mWebSettings;
+
+    private JavaScriptInterface mJavaScriptInterface;
+    private static final int REQUEST_PERMISSION_CAMERA = 120;
+    private static final int REQUEST_PERMISSION_CALLBACK = 121;
+
+
+    private PreferenceManager mPrefManager;
+
+    public ValueCallback<Uri> filePathCallbackNormal;
+    public ValueCallback<Uri[]> filePathCallbackLollipop;
+    public final static int FILECHOOSER_NORMAL_REQ_CODE = 2001;
+    public final static int FILECHOOSER_LOLLIPOP_REQ_CODE = 2002;
+    private Uri cameraImageUri = null;
+    //위치
+    private FusedLocationProviderClient mFusedLocationProviderClient = null; // 현재 위치를 가져오기 위한 변수
+
+    private Location mLastLocation;
+    private LocationRequest mLocationRequest; // 위치 정보 요청의 매개변수를 저장하는
+    private int REQUEST_PERMISSION_LOCATION = 10;
+
+    private RelativeLayout progress_relative;
+
+    private LinearLayout loading_linear;
+    private AppCompatImageView loading_image;
+
+    private Boolean clearCashe = false;
+
+    private Boolean mainCallback = false;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        BusManager.getInstance().register(this);
+
+        if (OnlyOneApplication.mainIam && mWebView != null) {
+
+            mWebView.post(() -> {
+                mWebView.clearCache(true);
+                CookieManager.getInstance().flush();
+
+                if (mPrefManager.getSiteIam().equals("kiam")) {
+                    mWebView.loadUrl("https://www.kiam.kr/m");
+                } else {
+                    mWebView.loadUrl("https://" + mPrefManager.getSiteIam() + ".kiam.kr/m");
+                }
+//                mWebView.loadUrl("https://nm.kiam.kr/m");
+
+                OnlyOneApplication.mainIam = false;
+            });
+
+        }
+
+        if (OnlyOneApplication.mainCardInfo && mWebView != null) {
+            mWebView.post(() -> {
+                mWebView.clearCache(true);
+                CookieManager.getInstance().flush();
+                String cardUrl = Utils.GetStringSharedPreference(HomeActivity.this, PREF_SHORT_CARD_URL);
+
+                if (mPrefManager.getSiteIam().equals("kiam")) {
+                    mWebView.loadUrl("https://www.kiam.kr/?cur_win=paper_card");
+                } else {
+                    mWebView.loadUrl("https://" + mPrefManager.getSiteIam() + ".kiam.kr/?cur_win=paper_card");
+                }
+
+//                mWebView.loadUrl("https://nm.kiam.kr/?" + cardUrl + "&type=image&cur_win=my_info");
+                //Handler handler = new Handler();
+                //handler.postDelayed(() -> {
+                //    mWebView.post(() -> mWebView.loadUrl("javascript:click_paper_tab('')"));
+
+                //}, 1500);
+                OnlyOneApplication.mainCardInfo = false;
+            });
+
+
+        }
+
+        if (OnlyOneApplication.mainCardEdit && mWebView != null) {
+            String cardUrl = Utils.GetStringSharedPreference(HomeActivity.this, PREF_SHORT_CARD_URL);
+
+            if (mPrefManager.getSiteIam().equals("kiam")) {
+                mWebView.loadUrl("https://www.kiam.kr/?cur_win=paper_card");
+            } else {
+                mWebView.loadUrl("https://" + mPrefManager.getSiteIam() + ".kiam.kr/?cur_win=paper_card");
+            }
+
+//            mWebView.loadUrl("https://nm.kiam.kr/?" + cardUrl + "&type=image&cur_win=my_info");
+
+            Handler handler = new Handler();
+            handler.postDelayed(() -> {
+                mWebView.post(() -> mWebView.loadUrl("javascript:click_paper_tab('')"));
+            }, 1500);
+
+            Handler handler1 = new Handler();
+            handler1.postDelayed(() -> {
+                mWebView.post(() -> mWebView.loadUrl("javascript:edit_paper('" + OnlyOneApplication.mainCardSeq + "')"));
+            }, 1800);
+            OnlyOneApplication.mainCardSeq = "";
+            OnlyOneApplication.mainCardEdit = false;
+        }
+
+        if (OnlyOneApplication.mainCardShare && mWebView != null) {
+            Handler handler = new Handler();
+            handler.postDelayed(() -> {
+                //mWebView.post(() -> mWebView.loadUrl("javascript:paper_sms('')"));
+                mWebView.post(() -> mWebView.loadUrl("javascript:sns_sendSMS('app_home')"));
+            }, 1500);
+            OnlyOneApplication.mainCardShare = false;
+        }
+    }
+
+    private boolean requestPermissionsCheck(String[] permissionArray ,int Callback) {
+        if (permissionArray != null && permissionArray.length > 0) {
+            ActivityCompat.requestPermissions(this, permissionArray, Callback);
+            return true;
+        }
+        return false;
+    }
+
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        if (requestCode == REQUEST_PERMISSION_CALLBACK) {
+            for (int grantResult : grantResults) {
+                if (grantResult != PackageManager.PERMISSION_GRANTED) {
+                    Toast.makeText(getApplicationContext(), "권한을 설정하지 않으면 , 서비스 이용에 제약이 있습니다.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+
+        } else if (requestCode == REQUEST_PERMISSION_CAMERA) {
+            if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startLocationUpdates();
+
+            } else {
+                Toast.makeText(this, "권한이 없어 해당 기능을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show();
+            }
+        }
+        else if (requestCode == REQUEST_PERMISSION_LOCATION) {
+            if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startLocationUpdates();
+
+            } else {
+                Toast.makeText(this, "권한이 없어 해당 기능을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            String phoneNo = Utils.getPhoneNumber(HomeActivity.this);
+            String sms = getString(R.string.u_can_use_this_app);
+
+            try {
+                //전송
+                SmsManager smsManager = SmsManager.getDefault();
+                smsManager.sendTextMessage(phoneNo, null, sms, null, null);
+            } catch (Exception e) {
+                Toast.makeText(getApplicationContext(), "SMS faild, please try again later!", Toast.LENGTH_LONG).show();
+                e.printStackTrace();
+            }
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        BusManager.getInstance().unregister(this);
+    }
+
+    @SuppressLint("MissingInflatedId")
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // 절전 방지 기능 추가
+        OnlyOneApplication.mActLst.add(this);
+        mPrefManager = PreferenceManager.getInstance(getApplicationContext());
+        super.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        setContentView(R.layout.activity_home);
+
+        mWebView = findViewById(R.id.webView);
+        OnlyOneApplication.mainOpen = true;
+
+        progress_relative = findViewById(R.id.progress_relative);
+        loading_linear = findViewById(R.id.loading_linear);
+        loading_image = findViewById(R.id.loading_image);
+
+        mWebSettings = mWebView.getSettings();
+        mWebSettings.setJavaScriptEnabled(true);
+        mWebSettings.setSupportMultipleWindows(true);  // ✅ 결제 팝업 허용
+        mWebSettings.setJavaScriptCanOpenWindowsAutomatically(true);  // ✅ JS 팝업 허용
+        mWebSettings.setLoadWithOverviewMode(true);
+        mWebSettings.setUseWideViewPort(true);
+        mWebSettings.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        mWebSettings.setSupportZoom(false);
+        mWebSettings.setBuiltInZoomControls(false);
+        mWebSettings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.SINGLE_COLUMN);
+        mWebSettings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        mWebSettings.setDomStorageEnabled(true);
+        mWebSettings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        loading_linear.setVisibility(View.VISIBLE);
+        mWebView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(mWebView, true);
+
+        Random random = new Random();
+        int randomNum = random.nextInt(4) + 1; // 1부터 100까지 랜덤 숫자
+        switch (randomNum) {
+            case 1: {
+                loading_linear.setBackgroundResource(R.color.white);
+                loading_image.setImageResource(R.drawable.loading_1);
+                break;
+            }
+            case 2: {
+                loading_linear.setBackgroundResource(R.color.white);
+                loading_image.setImageResource(R.drawable.loading_2);
+                break;
+            }
+            case 3: {
+                loading_linear.setBackgroundResource(R.color.white);
+                loading_image.setImageResource(R.drawable.loading_3);
+                break;
+            }
+            case 4: {
+                loading_linear.setBackgroundResource(R.color.color6);
+                loading_image.setImageResource(R.drawable.loading_4);
+                break;
+            }
+
+        }
+
+        RetrofitManager.retrofitCall(this);
+
+        mWebView.setWebViewClient(new MyWebViewClient());
+        mWebView.setWebChromeClient(new MyWebChromeClient());
+        mJavaScriptInterface = new JavaScriptInterface(this);
+        mWebView.addJavascriptInterface(mJavaScriptInterface, "AppScript");
+
+        mWebView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType, long contentLength) {
+
+                try {
+                    DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                    request.addRequestHeader("User-Agent", userAgent);
+                    request.setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType));
+                    request.setDescription("Downloading file...");
+                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,
+                            URLUtil.guessFileName(url, contentDisposition, mimeType));
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    dm.enqueue(request);
+                    Toast.makeText(getApplicationContext(), "다운로드 시작", Toast.LENGTH_SHORT).show();
+
+                    /*String test = contentDisposition.replace("attachment; filename=", "");
+
+                    DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+
+                    request.setMimeType(mimeType);
+                    //------------------------COOKIE!!------------------------
+                    //String cookies = CookieManager.getInstance().getCookie(url);
+                    //request.addRequestHeader("cookie", cookies);
+                    //------------------------COOKIE!!------------------------
+
+                    String str = URLDecoder.decode(url, "UTF-8");
+                    String target = "filename=";
+                    int target_num = str.indexOf(target);
+                    String result = str.substring(target_num, (str.substring(target_num).indexOf("&path") + target_num));
+
+                    request.addRequestHeader("User-Agent", userAgent);
+                    request.setDescription("Downloading file...");
+                    request.setTitle(result.replace("filename=", ""));
+                    request.allowScanningByMediaScanner();
+                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, result.replace("filename=", ""));
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    dm.enqueue(request);
+                    Toast.makeText(getApplicationContext(), "Downloading File", Toast.LENGTH_LONG).show();*/
+                } catch (Exception e) {
+
+                    if (ContextCompat.checkSelfPermission(HomeActivity.this,
+                            android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        // Should we show an explanation?
+                        Toast.makeText(getBaseContext(), "첨부파일 다운로드를 위해\n동의가 필요합니다.", Toast.LENGTH_LONG).show();
+                        ActivityCompat.requestPermissions(HomeActivity.this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                                110);
+                    }
+                }
+            }
+        });
+        mLocationRequest = LocationRequest.create().setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY).setInterval(60 * 1000);
+        loadWebView();
+
+//        if (!isRedirection()) {
+//            roleAcquire(RoleManager.ROLE_CALL_SCREENING);
+//        }
+
+        getCardShort();
+        if( Utils.GetBooleanSharedCallPreference(this ,  Constants.PREF_SPAM)) {
+            alterCallDialog();
+        }
+
+        if(!mPrefManager.getTopics().isEmpty()) {
+            for (String item : mPrefManager.getTopics()) {
+                FirebaseMessaging.getInstance().subscribeToTopic(item)
+                        .addOnCompleteListener(subscribeTask -> {
+                            if (subscribeTask.isSuccessful()) {
+                                Log.d("CHECK", "새 토픽 구독 성공");
+                            } else {
+                                Log.e("CHECK", "새 토픽 구독 실패", subscribeTask.getException());
+                            }
+                        });
+            }
+        }
+
+    }
+
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+
+        Log.d("testzzz", "BBB 이 액티비티로 재진입 BBB");
+
+        if (intent != null) {
+            if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+                String url = intent.getDataString();
+                if (intent.getDataString().startsWith("dlpact://")) { //android:scheme//////////////////////////////////////////////////////
+                    String callBackUrl = url.substring(url.indexOf("http"));
+                    mWebView.loadUrl(callBackUrl);
+                }
+            }
+        }
+    }
+
+    private void loadWebView() {
+        try {
+            String str = "?id=" + URLEncoder.encode(mPrefManager.getUseId(), "UTF-8") + "&mem_code=" + URLEncoder.encode(Utils.GetStringSharedPreference(this, "MEM_CODE"), "UTF-8");
+            mWebView.loadUrl(RetrofitManager.BASE_URL + "/omm/app_login_web.php" + str);
+        } catch (Exception e) {
+            mWebView.loadUrl(RetrofitManager.BASE_URL + "/m/");
+        }
+
+
+       if( !OnlyOneApplication.openSmsList.isEmpty()) {
+           mWebView.postDelayed(new Runnable() {
+               @Override
+               public void run() {
+                   mWebView.loadUrl("https://" + mPrefManager.getSiteIam() + ".kiam.kr"+ OnlyOneApplication.openSmsList);
+                   OnlyOneApplication.openSmsList = "";
+               }
+           },500);
+       }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (mWebView.canGoBack()) {
+            mWebView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private class JavaScriptInterface {
+        private Context mContext;
+
+        public JavaScriptInterface(Context c) {
+            mContext = c;
+        }
+
+        @RequiresApi(api = Build.VERSION_CODES.M)
+        @JavascriptInterface
+        public void goOnlyOneApp(String id) {
+            // Intent intent = new Intent(HomeActivity.this, LogInActivity.class);
+
+//            mWebView.post(new Runnable() {
+//                @Override
+//                public void run() {
+//                    mWebView.loadUrl("https://rmacnt.kiam.kr/");
+//
+////                    mWebView.loadUrl("javascript:click_paper_tab('')");
+//                }
+//            });
+//
+            if (!checkPerCallback()) {
+                requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
+            } else {
+
+                Intent intent = new Intent(HomeActivity.this, MainActivity.class);
+                if (Utils.IsEmpty(id)) {
+                    intent.putExtra("ID", "");
+                } else {
+                    intent.putExtra("ID", id);
+                }
+                startActivity(intent);
+            }
+
+
+        }
+
+        @RequiresApi(api = Build.VERSION_CODES.M)
+        @JavascriptInterface
+        public void goCallbackCamerapApp(String id) {
+            if (!checkPerCamera()) {
+                requestPermissionsCheck(Utils.checkPermissionsCamera(HomeActivity.this) , REQUEST_PERMISSION_CAMERA);
+            } else {
+                if (!CardUploadActivity.isOpend) {
+                    KYCCamera.create(HomeActivity.this).openCamera(KYCCamera.TYPE_PANCARD_FRONT);
+                }
+            }
+        }
+
+        @RequiresApi(api = Build.VERSION_CODES.M)
+        @JavascriptInterface
+        public void goCardCamera() {
+            if (!checkPerCamera()) {
+                requestPermissionsCheck(Utils.checkPermissionsCamera(HomeActivity.this) , REQUEST_PERMISSION_CAMERA);
+            } else {
+                if (!CardUploadActivity.isOpend) {
+                    KYCCamera.create(HomeActivity.this).openCamera(KYCCamera.TYPE_PANCARD_FRONT);
+                }
+            }
+        }
+
+        @RequiresApi(api = Build.VERSION_CODES.M)
+        @JavascriptInterface
+        public void callbackList() {
+            if (!checkPerCallback()) {
+                requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
+            } else {
+                Intent i = new Intent(HomeActivity.this, CBMListActvitity.class);
+                i.putExtra(EXTRA_FROM_DOOR, "DOOR");
+                startActivity(i);
+            }
+        }
+
+        @JavascriptInterface
+        public void goIamHome(String domain) {
+            mWebView.post(new Runnable() {
+                @Override
+                public void run() {
+                    do {
+                        mWebView.goBack();
+                    } while (mWebView.canGoBack());
+
+                    if (!mWebView.canGoBack()) {
+                        if (domain.equals("kiam") || domain.length() == 0) {
+                            mWebView.loadUrl("https://kiam.kr/m");
+                        } else {
+                            mWebView.loadUrl("https://" + domain + ".kiam.kr/m");
+                        }
+                    }
+                }
+            });
+
+        }
+
+        @JavascriptInterface
+        public void savePaper(String DisplayName,String MobileNumber,String HomeNumber,String WorkNumber,String emailID,String company,String jobTitle) {
+            //명함 저장 로직
+            ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+
+            ops.add(ContentProviderOperation.newInsert(
+                            ContactsContract.RawContacts.CONTENT_URI)
+                    .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                    .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                    .build());
+
+            //------------------------------------------------------ Names
+            if (DisplayName != null) {
+                ops.add(ContentProviderOperation.newInsert(
+                                ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE,
+                                ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                        .withValue(
+                                ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME,
+                                DisplayName).build());
+            }
+
+            //------------------------------------------------------ Mobile Number
+            if (MobileNumber != null) {
+                ops.add(ContentProviderOperation.
+                        newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE,
+                                ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, MobileNumber)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.TYPE,
+                                ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                        .build());
+            }
+
+            //------------------------------------------------------ Home Numbers
+            if (HomeNumber != null) {
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE,
+                                ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, HomeNumber)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.TYPE,
+                                ContactsContract.CommonDataKinds.Phone.TYPE_HOME)
+                        .build());
+            }
+
+            //------------------------------------------------------ Work Numbers
+            if (WorkNumber != null) {
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE,
+                                ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, WorkNumber)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.TYPE,
+                                ContactsContract.CommonDataKinds.Phone.TYPE_WORK)
+                        .build());
+            }
+
+            //------------------------------------------------------ Email
+            if (emailID != null) {
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE,
+                                ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Email.DATA, emailID)
+                        .withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_WORK)
+                        .build());
+            }
+
+            //------------------------------------------------------ Organization
+            if (!company.equals("") && !jobTitle.equals("")) {
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE,
+                                ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Organization.COMPANY, company)
+                        .withValue(ContactsContract.CommonDataKinds.Organization.TYPE, ContactsContract.CommonDataKinds.Organization.TYPE_WORK)
+                        .withValue(ContactsContract.CommonDataKinds.Organization.TITLE, jobTitle)
+                        .withValue(ContactsContract.CommonDataKinds.Organization.TYPE, ContactsContract.CommonDataKinds.Organization.TYPE_WORK)
+                        .build());
+            }
+
+            // Asking the Contact provider to create a new contact
+            try {
+                getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops);
+            } catch (Exception e) {
+                e.printStackTrace();
+                Toast.makeText(HomeActivity.this, "Exception: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        }
+
+        @JavascriptInterface
+        public void getPhonePos() {
+
+            if (!isEnableLocationSystem(getApplicationContext())) {
+                Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                intent.addCategory(Intent.CATEGORY_DEFAULT);
+                startActivityForResult(intent, 9000);
+            } else {
+                if (checkPermissionForLocation(getApplicationContext())) {
+                    startLocationUpdates();
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public void getPhoneStatus() {
+            String result = "";
+            if (isEnableLocationSystem(getApplicationContext())) {
+                result = "Y";
+            } else {
+                result = "N";
+            }
+
+            final String finalResult = result;
+            mWebView.post(new Runnable() {
+                @Override
+                public void run() {
+                    mWebView.loadUrl("javascript:recvPhoneStatus('" + finalResult + "')");
+                }
+            });
+        }
+
+        @RequiresApi(api = Build.VERSION_CODES.M)
+        @JavascriptInterface
+        public void goCallbackApp(String id) {
+            String myId = Utils.GetStringSharedPreference(getApplicationContext(), "ID");
+            Intent intent = null;
+            if (myId.equals("")) {
+                intent = new Intent(HomeActivity.this, LogInActivity.class);
+            } else {
+
+                if (!checkPerCallback()) {
+                    requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
+                    return;
+                } else {
+
+                    intent = new Intent(HomeActivity.this, CBMDoor2Activity.class);
+                }
+
+            }
+            if (Utils.IsEmpty(id)) {
+                intent.putExtra("ID", "");
+            } else {
+                intent.putExtra("ID", id);
+            }
+            startActivity(intent);
+        }
+
+        @JavascriptInterface
+        public void setLogout() {
+            Log.d("CHECK", "값확인로그아웃");
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
+                }
+            }).start();
+
+            setLogout();
+
+            mPrefManager.setServerToken("");
+            mPrefManager.setUserId("");
+            mPrefManager.setUserJson("");
+            mPrefManager.setToken("");
+            mPrefManager.setUserPass("");
+            mPrefManager.setKeyWebLoginToken("");
+            mPrefManager.setSiteIam("");
+            mPrefManager.setCardLink("");
+            mPrefManager.setTopic("");
+            RetrofitManager.retrofitCall(HomeActivity.this);
+            Utils.PutSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE, "");
+            Utils.PutSharedPreference(HomeActivity.this, "MEM_CODE", "");
+
+            Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, Long.valueOf(0));
+            Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, Long.valueOf(0));
+            Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
+
+            Utils.PutSharedPreference(mContext, PREF_CHECK1, false);
+            Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
+            Utils.PutSharedPreference(mContext, PREF_CHECK3, false);
+            Utils.PutSharedPreference(mContext, PREF_CHECK4, false);
+            Utils.PutSharedPreference(mContext, PREF_CHECK5, false);
+
+            Intent intent = new Intent(HomeActivity.this, LogInActivity.class);
+            startActivity(intent);
+            finish();
+        }
+
+        @JavascriptInterface
+        public void setClearCache() {
+            clearCashe = true;
+            mWebView.post(() -> {
+                mWebView.clearCache(true);
+                CookieManager.getInstance().flush();
+            });
+
+        }
+    }
+
+    private class MyWebViewClient extends WebViewClient {
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            Utils.Log("shouldOverrideUrlLoading() " + url);
+            Log.d("CHECK", "URL체크" + url + "캐시:" +clearCashe);
+            if (clearCashe) {
+                Log.d("CHECK", "리로드확인");
+                clearCashe = false;
+                new Handler().postDelayed(() -> runOnUiThread(() -> mWebView.reload()), 500);
+
+            }
+
+            if (url.startsWith("sms")) {
+                Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse(url));
+                startActivity(intent);
+
+                return true;
+            }
+
+            if (url.startsWith("tel")) {
+                Intent intent = new Intent(Intent.ACTION_DIAL, Uri.parse(url));
+                startActivity(intent);
+                return true;
+            }
+
+            if (url.contains("naver")) {
+                String urlResult = url;
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.addCategory(Intent.CATEGORY_BROWSABLE);
+                i.addCategory(Intent.CATEGORY_DEFAULT);
+                i.setData(Uri.parse(urlResult));
+                try {
+                    startActivity(i);
+                } catch (Exception e) {
+                    Intent intent = new Intent(Intent.ACTION_VIEW);
+                    intent.addCategory(Intent.CATEGORY_DEFAULT);
+                    intent.setData(Uri.parse("market://details?id=com.nhn.android.search"));
+                    startActivity(intent);
+                }
+
+
+                return true;
+            }
+
+            if (url.contains("onesto")) {
+
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                startActivity(i);
+                return true;
+            }
+
+            Intent intent = null;
+
+            try { // 인텐트 정합성 체크 : 2014 .01 추가
+                intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+            } catch (URISyntaxException ex) {
+                return false;
+            }
+
+            if (url.startsWith("intent:")) {
+                if (getPackageManager().resolveActivity(intent, 0) == null) {
+                    String packagename = intent.getPackage();
+                    if (packagename != null) {
+                        try {
+                            Uri uri = Uri.parse("market://details?id=" + packagename); //Uri uri = Uri.parse("market://search?q=pname:" + packagename);
+                            intent = new Intent(Intent.ACTION_VIEW, uri);
+                            startActivity(intent);
+                            return true;
+                        } catch (ActivityNotFoundException ex) {
+                            return false;
+                        }
+                    } else {
+                        return false;
+                    }
+                } else {
+                    try {
+                        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                        intent.setComponent(null);
+                        return startActivityIfNeeded(intent, -1);
+                    } catch (ActivityNotFoundException ex) {
+                        return false;
+                    }
+                }
+            } else if (url.startsWith("ispmobile:")) {
+                try {
+                    Uri uri = Uri.parse(url);
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException ae) {
+                    intent = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=kvp.jjy.MispAndroid320"));
+                    startActivity(intent);
+                    return true;
+                }
+            } else if (url.startsWith("supertoss:")) {
+                try {
+                    Uri uri = Uri.parse(url);
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException ae) {
+                    intent = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=viva.republica.toss"));
+                    startActivity(intent);
+                    return true;
+                }
+            } else if (url.startsWith("kakaotalk:")) {
+                try {
+                    Uri uri = Uri.parse(url);
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException ae) {
+                    intent = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.kakao.talk"));
+                    startActivity(intent);
+                    return true;
+                }
+            } else if (url.startsWith("nidlogin:")) {
+                try {
+                    Uri uri = Uri.parse(url);
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException ae) {
+                    intent = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.nhn.android.search"));
+                    startActivity(intent);
+                    return true;
+                }
+            } else if (url.contains("kb-acp")) {
+                try {
+                    Log.d("CHECK", "국민카드앱");
+                    intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                    intent = new Intent(Intent.ACTION_VIEW);
+                    intent.setData(Uri.parse("market://details?id=com.kbcard.kbkookmincard"));
+
+                    startActivity(intent);
+                } catch (URISyntaxException e1) {
+                }
+            } else if (url.startsWith("market:") ||
+                    url.startsWith("vguardend:")) {
+                try {
+                    Uri uri = Uri.parse(url);
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException ex) {
+                    return false;
+                }
+            } else if (url.startsWith("https://play.google.com") ||
+                    url.startsWith("https://play.app.goo.gl")) {
+                try {
+                    Uri uri = Uri.parse(url);
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException ex) {
+                    return false;
+                }
+            }
+
+            view.loadUrl(url);
+
+            return true;
+
+            //if(url.contains("http://obmms.net/iam/")) {
+//            if (url.contains("http://obmms.net")) {
+//                Intent i = new Intent(Intent.ACTION_VIEW);
+//                Uri u = Uri.parse(url);
+//                i.setData(u);
+//                startActivity(i);
+//                return true;
+//            } else {
+//                return super.shouldOverrideUrlLoading(view, url);
+//            }
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String url, Bitmap f1avicon) {
+            super.onPageStarted(view, url, f1avicon);
+            Log.d("CHECK", "시작URL확인" + url);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            super.onReceivedError(view, request, error);
+
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+            super.onReceivedHttpError(view, request, errorResponse);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            loading_linear.setVisibility(View.GONE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (!checkPerCallback() && !mainCallback) {
+                    mainCallback = true;
+                    requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
+                }
+            }
+//            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+//                CookieSyncManager.getInstance().sync();
+//            } else {
+//                CookieManager.getInstance().flush();
+//            }
+        }
+
+
+//        @Nullable
+//        @Override
+//        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+//
+//            try {
+//                if(request.getUrl().toString().toLowerCase(Locale.ROOT).contains(".jpg") || request.getUrl().toString().toLowerCase(Locale.ROOT).contains(".jpeg")){
+//                    Bitmap bitmap = Glide.with(mWebView).asBitmap().diskCacheStrategy(DiskCacheStrategy.ALL).load(request.getUrl().toString()).submit().get();
+//                    return new WebResourceResponse("image/jpg", "UTF-8",getBitmapInputStream(bitmap, Bitmap.CompressFormat.JPEG));
+//                }else if(request.getUrl().toString().toLowerCase(Locale.ROOT).contains(".png")){
+//                    Bitmap bitmap = Glide.with(mWebView).asBitmap().diskCacheStrategy(DiskCacheStrategy.ALL).load(request.getUrl().toString()).submit().get();
+//                    return new WebResourceResponse("image/png", "UTF-8",getBitmapInputStream(bitmap, Bitmap.CompressFormat.PNG));
+//                }else if(request.getUrl().toString().toLowerCase(Locale.ROOT).contains(".webp")){
+//                    Bitmap bitmap = Glide.with(mWebView).asBitmap().diskCacheStrategy(DiskCacheStrategy.ALL).load(request.getUrl().toString()).submit().get();
+//                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+//                        return new WebResourceResponse("image/webp", "UTF-8",getBitmapInputStream(bitmap, Bitmap.CompressFormat.WEBP_LOSSY));
+//                    }
+//                }else{
+//                    return super.shouldInterceptRequest(view, request);
+//                }
+//            }catch (Exception e ){
+//                return super.shouldInterceptRequest(view, request);
+//            }
+//            return super.shouldInterceptRequest(view, request);
+//        }
+
+    }
+
+
+    private InputStream getBitmapInputStream(Bitmap bitmap, Bitmap.CompressFormat compressFormat) {
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+        bitmap.compress(compressFormat, 80, byteArrayOutputStream);
+        byte[] bitmapData = byteArrayOutputStream.toByteArray();
+        return new ByteArrayInputStream(bitmapData);
+    }
+
+
+    class MyWebChromeClient extends WebChromeClient {
+
+        public void openFileChooser(ValueCallback<Uri> uploadMsg) {
+            openFileChooser(uploadMsg, "");
+        }
+
+        // For Android 3.0+
+        public void openFileChooser(ValueCallback<Uri> uploadMsg, String acceptType) {
+            filePathCallbackNormal = uploadMsg;
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("image/*");
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            startActivityForResult(Intent.createChooser(i, "File Chooser"), FILECHOOSER_NORMAL_REQ_CODE);
+        }
+
+        // For Android 5.0+
+        @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
+        public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+
+            // Callback 초기화 (중요!)
+            if (filePathCallbackLollipop != null) {
+                filePathCallbackLollipop.onReceiveValue(null);
+                filePathCallbackLollipop = null;
+            }
+            filePathCallbackLollipop = filePathCallback;
+
+//            boolean isCapture = fileChooserParams.isCaptureEnabled();
+//            runCamera(isCapture);
+
+            Intent i = new Intent(Intent.ACTION_PICK);
+            i.setType(MediaStore.Images.Media.CONTENT_TYPE);
+            i.setData(MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            startActivityForResult(Intent.createChooser(i, "File Chooser"), FILECHOOSER_NORMAL_REQ_CODE);
+            return true;
+        }
+
+
+        @SuppressLint("SetJavaScriptEnabled")
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+            WebView childView = new WebView(view.getContext());
+            childView.getSettings().setJavaScriptEnabled(true);
+            childView.getSettings().setSupportMultipleWindows(true);
+            childView.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
+            childView.setWebChromeClient(this);
+            childView.setLayoutParams(new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            final Dialog dialog = new Dialog(HomeActivity.this);
+            dialog.setContentView(childView);
+            dialog.show();
+
+
+            childView.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public void onCloseWindow(WebView window) {
+                    dialog.dismiss();
+                }
+            });
+
+            ((WebView.WebViewTransport) resultMsg.obj).setWebView(childView);
+            resultMsg.sendToTarget();
+
+
+            return true;
+        }
+
+        @Override
+        public void onCloseWindow(WebView window) {
+            super.onCloseWindow(window);
+        }
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage consoleMessage) {
+            Log.d("JS_LOG", consoleMessage.message()
+                    + " -- From line "
+                    + consoleMessage.lineNumber() + " of "
+                    + consoleMessage.sourceId());
+            return true;
+        }
+    }
+
+    private void runCamera(boolean _isCapture) {
+        if (!_isCapture) {
+            Intent pickIntent = new Intent(Intent.ACTION_PICK);
+            pickIntent.setType(MediaStore.Images.Media.CONTENT_TYPE);
+            pickIntent.setData(MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+
+            String pickTitle = "사진 가져올 방법을 선택하세요.";
+            Intent chooserIntent = Intent.createChooser(pickIntent, pickTitle);
+
+            startActivityForResult(chooserIntent, FILECHOOSER_LOLLIPOP_REQ_CODE);
+            return;
+        }
+
+        Intent intentCamera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        //intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        File path = getFilesDir();
+        File file = new File(path, "fokCamera.png");
+        // File 객체의 URI 를 얻는다.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            String strpa = getApplicationContext().getPackageName();
+            cameraImageUri = FileProvider.getUriForFile(this, getApplicationContext().getPackageName() + ".provider", file);
+        } else {
+            cameraImageUri = Uri.fromFile(file);
+        }
+        intentCamera.putExtra(MediaStore.EXTRA_OUTPUT, cameraImageUri);
+
+        if (!_isCapture) { // 선택팝업 카메라, 갤러리 둘다 띄우고 싶을 때..
+            Intent pickIntent = new Intent(Intent.ACTION_PICK);
+            pickIntent.setType(MediaStore.Images.Media.CONTENT_TYPE);
+            pickIntent.setData(MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+
+            String pickTitle = "사진 가져올 방법을 선택하세요.";
+            Intent chooserIntent = Intent.createChooser(pickIntent, pickTitle);
+
+            // 카메라 intent 포함시키기..
+            chooserIntent.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Parcelable[]{intentCamera});
+            startActivityForResult(chooserIntent, FILECHOOSER_LOLLIPOP_REQ_CODE);
+        } else {// 바로 카메라 실행..
+            startActivityForResult(intentCamera, FILECHOOSER_LOLLIPOP_REQ_CODE);
+        }
+    }
+
+    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        //super.onActivityResult(requestCode, resultCode, data);
+
+        switch (requestCode) {
+            case FILECHOOSER_NORMAL_REQ_CODE:
+                if (resultCode == RESULT_OK) {
+                    if (data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        int count = data.getClipData().getItemCount();
+
+                        Uri[] uriArr = new Uri[count];
+                        for (int i = 0; i < count; i++) {
+                            uriArr[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+
+                        filePathCallbackLollipop.onReceiveValue(uriArr);
+
+                    } else if (data != null && data.getData() != null) {
+                        // 파일 1개 선택한 경우
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            filePathCallbackLollipop.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                        } else {
+                            filePathCallbackLollipop.onReceiveValue(new Uri[]{data.getData()});
+                        }
+                    }
+                    filePathCallbackLollipop = null;
+                    filePathCallbackNormal = null;
+                } else {
+                    if (filePathCallbackLollipop != null) {
+                        filePathCallbackLollipop.onReceiveValue(null);
+                        filePathCallbackLollipop = null;
+                    }
+                }
+                break;
+            case FILECHOOSER_LOLLIPOP_REQ_CODE:
+                if (resultCode == RESULT_OK) {
+                    if (filePathCallbackLollipop == null) return;
+                    if (data == null)
+                        data = new Intent();
+                    if (data.getData() == null)
+                        data.setData(cameraImageUri);
+
+                    filePathCallbackLollipop.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                    filePathCallbackLollipop = null;
+                } else {
+                    if (filePathCallbackLollipop != null) {
+                        filePathCallbackLollipop.onReceiveValue(null);
+                        filePathCallbackLollipop = null;
+                    }
+
+                    if (filePathCallbackNormal != null) {
+                        filePathCallbackNormal.onReceiveValue(null);
+                        filePathCallbackNormal = null;
+                    }
+                }
+                break;
+
+            case 9000: {
+                if (isEnableLocationSystem(getApplicationContext())) {
+                    if (checkPermissionForLocation(getApplicationContext())) {
+                        startLocationUpdates();
+                    }
+                }
+                break;
+            }
+            default:
+
+                break;
+        }
+
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    private void getCard(String uesrid) {
+        runOnUiThread(() -> {
+            progress_relative.setVisibility(View.VISIBLE);
+        });
+
+        RetrofitManager.retrofit(getApplicationContext()).create(Client.class)
+                .getCard(new CardGetBody(uesrid, "2"))
+                .enqueue(new ApiCallback<CardResult>() {
+
+                    @Override
+                    public void onSuccess(CardResult response) {
+                        Intent intent = null;
+                        if (response.result.equals("true")) {
+                            runOnUiThread(() -> {
+                                progress_relative.setVisibility(View.GONE);
+                            });
+                            intent = new Intent(HomeActivity.this, CardInfoActivity.class);
+                            intent.putExtra("data", response);
+                            intent.putExtra("URL", response.img_url);
+                            intent.putExtra("OPEN", true);
+                            intent.putExtra("CARD_SWQ", response.seq);
+                            intent.putExtra("data", response);
+                            startActivity(intent);
+//                            Log.d("CHECK", "값확인"+RetrofitManager.BASE_URL + "/upload/" + response.img_url);
+                        } else {
+                            runOnUiThread(() -> {
+                                progress_relative.setVisibility(View.GONE);
+                            });
+//                            intent = new Intent(HomeActivity.this, CardUploadActivity.class);
+                            KYCCamera.create(HomeActivity.this).openCamera(KYCCamera.TYPE_PANCARD_FRONT);
+                        }
+                    }
+
+                    @Override
+                    public void onFail(int error, String msg) {
+                        runOnUiThread(() -> {
+                            progress_relative.setVisibility(View.GONE);
+                        });
+                    }
+
+                    @Override
+                    public void onTokenError() {
+                        runOnUiThread(() -> {
+                            progress_relative.setVisibility(View.GONE);
+                        });
+                    }
+                });
+    }
+
+
+    @RequiresApi(api = Build.VERSION_CODES.M)
+    private boolean checkPerCallback() {
+        boolean result = true;
+        for (int i = 0; i < Utils.checkPermissionsCallback(this).length; i++) {
+            if (checkSelfPermission(Utils.checkPermissionsCallback(this)[i]) != PackageManager.PERMISSION_GRANTED) {
+                result = false;
+                break;
+            }
+        }
+        return result;
+    }
+    @RequiresApi(api = Build.VERSION_CODES.M)
+    private boolean checkPerCamera() {
+        boolean result = true;
+        for (int i = 0; i < Utils.checkPermissionsCamera(this).length; i++) {
+            if (checkSelfPermission(Utils.checkPermissionsCamera(this)[i]) != PackageManager.PERMISSION_GRANTED) {
+                result = false;
+                break;
+            }
+        }
+        return result;
+    }
+
+//    private void alterDialog() {
+//        CommonDialog commonDialog = new CommonDialog(HomeActivity.this);
+//        commonDialog.setCanceledOnTouchOutside(false);
+//        commonDialog.setCancelable(false);
+//        commonDialog.setPositiveButton(new DialogInterface.OnClickListener() {
+//            @Override
+//            public void onClick(DialogInterface dialogInterface, int i) {
+//                dialogInterface.dismiss();
+//                requestPermissions(Utils.checkPermissionsCallback(HomeActivity.this));
+//            }
+//        });
+//        commonDialog.show();
+//    }
+//
+//    private void alterDialogCamera() {
+//        CommonDialog commonDialog = new CommonDialog(HomeActivity.this);
+//        commonDialog.setCanceledOnTouchOutside(false);
+//        commonDialog.setCancelable(false);
+//        commonDialog.setPositiveButton(new DialogInterface.OnClickListener() {
+//            @Override
+//            public void onClick(DialogInterface dialogInterface, int i) {
+//                dialogInterface.dismiss();
+//                requestPermissions(Utils.checkPermissionsCamera(HomeActivity.this));
+//            }
+//        });
+//        commonDialog.show();
+//    }
+
+
+    private Boolean checkPermissionForLocation(Context context) {
+        // Android 6.0 Marshmallow 이상에서는 위치 권한에 추가 런타임 권한이 필요
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                return true;
+            } else {
+                // 권한이 없으므로 권한 요청 알림 보내기
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_PERMISSION_LOCATION);
+                return false;
+            }
+        } else {
+            return true;
+        }
+    }
+
+    private void startLocationUpdates() {
+        //FusedLocationProviderClient의 인스턴스를 생성.
+        mFusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this);
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        // 기기의 위치에 관한 정기 업데이트를 요청하는 메서드 실행
+        // 지정한 루퍼 스레드(Looper.myLooper())에서 콜백(mLocationCallback)으로 위치 업데이트를 요청
+
+        mFusedLocationProviderClient.requestLocationUpdates(mLocationRequest, mLocationCallback, Looper.myLooper());
+    }
+
+    private LocationCallback mLocationCallback = new LocationCallback() { //Creating anonymous class to provide our own implementation for onLocationResult
+
+        @Override
+        public void onLocationResult(LocationResult locationResult) {
+            super.onLocationResult(locationResult);
+            Location location = locationResult.getLastLocation();
+            onLocationChanged(location);
+        }
+    };
+
+
+    // 시스템으로 부터 받은 위치정보를 화면에 갱신해주는 메소드
+    private void onLocationChanged(Location location) {
+        mLastLocation = location;
+
+        mWebView.post(new Runnable() {
+            @Override
+            public void run() {
+                mWebView.loadUrl("javascript:recvPhonePos('" + mLastLocation.getLatitude() + "' ,'" + mLastLocation.getLongitude() + "' )");
+                mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+            }
+        });
+    }
+
+    private Boolean isEnableLocationSystem(Context context) {
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            LocationManager locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+            return locationManager.isLocationEnabled();
+        } else {
+            int mode = Settings.Secure.getInt(context.getContentResolver(), Settings.Secure.LOCATION_MODE, Settings.Secure.LOCATION_MODE_OFF);
+            if (mode != Settings.Secure.LOCATION_MODE_OFF) {
+                return true;
+            } else {
+                return false;
+            }
+
+        }
+
+    }
+
+    private void setLogout() {
+
+        RetrofitManager.retrofit(getApplicationContext()).create(Client.class)
+                .appLogout(new LogoutBody(mPrefManager.getUseId(), mPrefManager.getServerToken()))
+                .enqueue(new ApiCallback<DefaultResult>() {
+                    @RequiresApi(api = Build.VERSION_CODES.M)
+                    @Override
+                    public void onSuccess(final DefaultResult response) {
+
+                    }
+
+                    @Override
+                    public void onFail(int error, String msg) {
+                    }
+
+                    @Override
+                    public void onTokenError() {
+                    }
+                });
+    }
+
+    private Boolean isRedirection() {
+        return isRoleHeldByApp(RoleManager.ROLE_CALL_REDIRECTION);
+    }
+
+    private Boolean isRoleHeldByApp(String roleName) {
+        RoleManager roleManager = null;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            roleManager = (RoleManager) getSystemService(Context.ROLE_SERVICE);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return roleManager.isRoleHeld(roleName);
+        } else {
+            return false;
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    private void roleAcquire(String roleName) {
+        RoleManager roleManager = null;
+        if (roleAvailable(roleName)) {
+            roleManager = (RoleManager) getSystemService(Context.ROLE_SERVICE);
+            Intent intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING);
+            startActivityForResult(intent, 1);
+        } else {
+            Toast.makeText(
+                    this,
+                    "Redirection call with role in not available",
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
+
+    }
+
+    private boolean roleAvailable(String roleName) {
+        RoleManager roleManager = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            roleManager = (RoleManager) getSystemService(Context.ROLE_SERVICE);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return roleManager.isRoleAvailable(roleName);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        OnlyOneApplication.mainOpen = false;
+    }
+
+    private void getCardShort() {
+        RetrofitManager.retrofit(getApplicationContext()).create(Client.class)
+                .getCardShort(mPrefManager.getUseId(), mPrefManager.getServerToken())
+                .enqueue(new ApiCallback<ShortCardResult>() {
+                    @Override
+                    public void onSuccess(final ShortCardResult response) {
+                        if (response.card_short_url == null || response.card_short_url.isEmpty() || response.card_short_url.equals("null")) {
+                            Utils.PutSharedPreference(HomeActivity.this, PREF_SHORT_CARD_URL, mPrefManager.getCardLink());
+                        } else {
+                            Utils.PutSharedPreference(HomeActivity.this, PREF_SHORT_CARD_URL, response.card_short_url);
+                        }
+                    }
+
+                    @Override
+                    public void onFail(int error, String msg) {
+                    }
+
+                    @Override
+                    public void onTokenError() {
+
+                    }
+                });
+    }
+
+    private void alterCallDialog() {
+
+        String message = "구글정책에 의해 미등록번호에 대해 스팸 전화 알림 기능을 제공합니다. 하지만 미등록번호가 스팸 알림이 되는 것이 불편하면 비활성화하겠습니까?";
+
+        AlertDialog.Builder ab = new AlertDialog.Builder(this);
+        ab.setCancelable(false);
+        ab.setMessage(message);
+        ab.setNegativeButton("취소", new DialogInterface.OnClickListener() {
+
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                dialog.dismiss();
+            }
+        });
+        ab.setPositiveButton("확인", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                dialog.dismiss();
+                Utils.PutSharedPreference(HomeActivity.this, Constants.PREF_SPAM , false);
+            }
+        });
+
+        AlertDialog alert = ab.create();
+
+        if (!alert.isShowing()) {
+            alert.show();
+        }
+
+    }
+
+}

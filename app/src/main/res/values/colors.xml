@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#002060</color>
+    <color name="colorPrimaryDark">#002060</color>
+    <color name="colorAccent">#002060</color>
+    <color name="text_primary">#000000</color>
+
+    <color name="callback_primary">#7030a0</color>
+    <color name="callback_grey">#7F7F7F</color>
+
+    <color name="brownish_grey">#616161</color>
+    <color name="black_10">#212121</color>
+    <color name="dark">#182533</color>
+    <color name="warm_grey">#818181</color>
+    <color name="dark_indigo">#0a2148</color>
+    <color name="dark_indigo_80">#cc0a2148</color>
+    <color name="dusk_blue">#254e8e</color>
+    <color name="dark_slate_blue">#273f66</color>
+    <color name="azure">#00abef</color>
+    <color name="tomato">#eb3333</color>
+    <color name="slate_grey">#5d6670</color>
+    <color name="dark_grey_blue">#33485d</color>
+    <color name="dark_blue_grey">#1e2f40</color>
+    <color name="black_40">#66000000</color>
+
+    <color name="white_two">#eeeeee</color>
+    <color name="white_30">#4dffffff</color>
+    <color name="white_40">#b3ffffff</color>
+    <color name="white_99">#99ffffff</color>
+
+    <color name="color0">#fbb630</color>
+    <color name="color1">#2e7dd6</color>
+    <color name="color2">#fe5641</color>
+    <color name="color3">#707070</color>
+    <color name="color4">#51b10d</color>
+    <color name="color5">#5F9D2B</color>
+    <color name="color6">#99CC00</color>
+    <color name="white">#ffffff</color>
+
+
+    <color name="preview_mock">#B2000000</color>
+    <color name="color_000000">#000000</color>
+    <color name="color_afff">#afff</color>
+
+
+
+    <color name="colorCancel">#dcdcdc</color>
+
+</resources>

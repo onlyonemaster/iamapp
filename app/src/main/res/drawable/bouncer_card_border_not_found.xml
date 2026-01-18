@@ -1,0 +1,18 @@
+<vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:name="vector"
+    android:width="200dp"
+    android:height="355.5dp"
+    android:viewportWidth="200"
+    android:viewportHeight="355.5">
+    <path
+        android:name="card_border"
+        android:pathData="
+            M 2.5,2.5
+            L 197.5,2.5
+            L 197.5,352.5
+            L 2.5,352.5
+            Z"
+        android:strokeColor="#B3FFFFFF"
+        android:strokeWidth="0"/>
+</vector>
