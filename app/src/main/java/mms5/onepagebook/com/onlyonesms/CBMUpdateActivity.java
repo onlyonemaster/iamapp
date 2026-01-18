@@ -105,7 +105,7 @@ public class CBMUpdateActivity extends AppCompatActivity implements Constants, V
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_cbm_reg2);
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
 
         mContext = getApplicationContext();
 

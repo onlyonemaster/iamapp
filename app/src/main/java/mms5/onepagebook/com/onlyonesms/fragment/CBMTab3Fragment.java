@@ -173,10 +173,12 @@ public class CBMTab3Fragment extends BaseFragment implements View.OnClickListene
                 } else {
                     tv_no_image.setVisibility(View.GONE);
 
+                    // Phase 2: Bitmap 메모리 누수 방지 - Glide로 직접 로드
                     iv_photo.setVisibility(View.VISIBLE);
-                    mBmPhoto = BitmapFactory.decodeFile(dMsg.imgPath);
                     Glide.with(getContext())
-                            .load(mBmPhoto)
+                            .load(dMsg.imgPath)
+                            .override(640, 480)
+                            .centerCrop()
                             .into(iv_photo);
                 }
             }

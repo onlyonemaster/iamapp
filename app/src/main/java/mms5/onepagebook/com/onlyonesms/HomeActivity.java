@@ -296,7 +296,7 @@ public class HomeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         // 절전 방지 기능 추가
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());
         super.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 

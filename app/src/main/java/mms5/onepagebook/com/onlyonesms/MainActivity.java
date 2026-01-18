@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity implements Constants {
         super.onResume();
         BusManager.getInstance().register(this);
 
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
         if (isBackground) {
             Utils.PutSharedPreference(getApplicationContext(), PREF_BADGE_CNT, 0);
             Utils.removeBadge(this);

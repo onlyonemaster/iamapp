@@ -117,7 +117,7 @@ public class CBMReg2Activity extends AppCompatActivity implements Constants, Vie
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_cbm_reg2);
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
         mContext = getApplicationContext();
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());
 

@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 import mms5.onepagebook.com.onlyonesms.manager.PushManager;
@@ -30,7 +31,8 @@ public class OnlyOneApplication extends Application {
 
     public static String openSmsList = "";
 
-    public static ArrayList<AppCompatActivity> mActLst = new ArrayList<AppCompatActivity>();
+    // Phase 2: 메모리 누수 방지 - WeakReference 사용
+    public static ArrayList<WeakReference<AppCompatActivity>> mActLst = new ArrayList<>();
 
     @Override
     public void onCreate() {
@@ -43,15 +45,18 @@ public class OnlyOneApplication extends Application {
         RealmManager.init(this);
     }
 
+    // Phase 2: WeakReference 사용으로 메모리 누수 방지
     public static void FinishAct() {
         try {
-            int iCnt = mActLst.size();
-            for (int i = iCnt - 1; i >= 0; i--) {
-                AppCompatActivity act = mActLst.get(i);
-                if (act != null)
+            for (WeakReference<AppCompatActivity> ref : mActLst) {
+                AppCompatActivity act = ref.get();
+                if (act != null && !act.isFinishing()) {
                     act.finish();
+                }
             }
+            mActLst.clear();
         } catch (Exception e) {
+            Log.e("OnlyOneApplication", "FinishAct error", e);
         }
     }
 

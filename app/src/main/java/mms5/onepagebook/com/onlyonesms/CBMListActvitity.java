@@ -104,7 +104,7 @@ public class CBMListActvitity extends AppCompatActivity implements Constants, Vi
         setContentView(R.layout.activity_cbm_list);
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
 
         mContext = getApplicationContext();
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());

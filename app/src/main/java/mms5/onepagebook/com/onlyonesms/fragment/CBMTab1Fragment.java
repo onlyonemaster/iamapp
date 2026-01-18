@@ -21,6 +21,8 @@ import androidx.annotation.Nullable;
 
 import com.bumptech.glide.Glide;
 
+import java.lang.ref.WeakReference;
+
 import mms5.onepagebook.com.onlyonesms.CBMRegActivity;
 import mms5.onepagebook.com.onlyonesms.R;
 import mms5.onepagebook.com.onlyonesms.base.BaseFragment;
@@ -148,42 +150,65 @@ public class CBMTab1Fragment extends BaseFragment implements View.OnClickListene
         }).start();
     }
 
-    final Handler handler = new Handler() {
+    // Phase 2: Handler 메모리 누수 방지 - static inner class + WeakReference
+    private SafeHandler handler = new SafeHandler(this);
+
+    private static class SafeHandler extends Handler {
+        private final WeakReference<CBMTab1Fragment> fragmentRef;
+
+        SafeHandler(CBMTab1Fragment fragment) {
+            this.fragmentRef = new WeakReference<>(fragment);
+        }
+
+        @Override
         public void handleMessage(Message msg) {
+            CBMTab1Fragment fragment = fragmentRef.get();
+            if (fragment == null || fragment.isDetached()) return;
+
             if (msg.what == 100) {
-                ll_msg.setVisibility(View.GONE);
-                ll_no_msg.setVisibility(View.VISIBLE);
+                fragment.ll_msg.setVisibility(View.GONE);
+                fragment.ll_no_msg.setVisibility(View.VISIBLE);
             } else if (msg.what == 101) {
-                ll_msg.setVisibility(View.VISIBLE);
-                ll_no_msg.setVisibility(View.GONE);
+                fragment.ll_msg.setVisibility(View.VISIBLE);
+                fragment.ll_no_msg.setVisibility(View.GONE);
 
-                tv_msg1.setText(dMsg.message1);
-                tv_msg2.setText(dMsg.message2);
+                fragment.tv_msg1.setText(fragment.dMsg.message1);
+                fragment.tv_msg2.setText(fragment.dMsg.message2);
 
-                if (dMsg.allDayYn.equalsIgnoreCase("Y")) {
-                    tv_time.setText(getString(R.string.all_day));
+                if (fragment.dMsg.allDayYn.equalsIgnoreCase("Y")) {
+                    fragment.tv_time.setText(fragment.getString(R.string.all_day));
                 } else {
                     StringBuffer sb = new StringBuffer();
-                    sb.append(dMsg.startTime).append(" ~ ").append(dMsg.endTime);
-                    tv_time.setText(sb.toString());
+                    sb.append(fragment.dMsg.startTime).append(" ~ ").append(fragment.dMsg.endTime);
+                    fragment.tv_time.setText(sb.toString());
                 }
 
-                tv_week_day.setText(dMsg.dayOfWeek);
+                fragment.tv_week_day.setText(fragment.dMsg.dayOfWeek);
 
-                if (Utils.IsEmpty(dMsg.imgPath)) {
-                    tv_no_image.setVisibility(View.VISIBLE);
+                if (Utils.IsEmpty(fragment.dMsg.imgPath)) {
+                    fragment.tv_no_image.setVisibility(View.VISIBLE);
                 } else {
-                    tv_no_image.setVisibility(View.GONE);
+                    fragment.tv_no_image.setVisibility(View.GONE);
 
-                    iv_photo.setVisibility(View.VISIBLE);
-                    mBmPhoto = BitmapFactory.decodeFile(dMsg.imgPath);
-                    Glide.with(getContext())
-                            .load(mBmPhoto)
-                            .into(iv_photo);
+                    // Phase 2: Bitmap 메모리 누수 방지 - Glide로 직접 로드
+                    fragment.iv_photo.setVisibility(View.VISIBLE);
+                    Glide.with(fragment.getContext())
+                            .load(fragment.dMsg.imgPath)
+                            .override(640, 480)
+                            .centerCrop()
+                            .into(fragment.iv_photo);
                 }
 
-                swt_msg_use.setChecked(true);
+                fragment.swt_msg_use.setChecked(true);
             }
         }
-    };
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (handler != null) {
+            handler.removeCallbacksAndMessages(null);
+        }
+    }
 }

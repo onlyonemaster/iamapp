@@ -94,7 +94,7 @@ public class CBMChoiceList2Activity extends AppCompatActivity implements Constan
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_cbm_choice_list);
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
 
         mContext = getApplicationContext();
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());

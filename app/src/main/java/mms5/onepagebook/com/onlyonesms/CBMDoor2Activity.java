@@ -111,7 +111,7 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
-        OnlyOneApplication.mActLst.add(this);
+        OnlyOneApplication.mActLst.add(new java.lang.ref.WeakReference<>(this));
 
         mContext = getApplicationContext();
 
