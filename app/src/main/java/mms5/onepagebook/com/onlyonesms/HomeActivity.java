@@ -43,6 +43,7 @@ import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.telephony.SmsManager;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -467,7 +468,58 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
+    // Phase 8: WebView 로그인 세션 유지
+    private void setWebViewLoginCookies() {
+        try {
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+
+            // 로그인 토큰 및 사용자 정보를 쿠키로 설정
+            String webLoginToken = mPrefManager.getKeyWebLoginToken();
+            String userId = mPrefManager.getUseId();
+            String serverToken = mPrefManager.getServerToken();
+            String memCode = Utils.GetStringSharedPreference(this, "MEM_CODE");
+
+            // 도메인별 쿠키 설정
+            String domain = mPrefManager.getSiteIam();
+            String[] domains = new String[]{
+                "https://kiam.kr",
+                "https://www.kiam.kr",
+                "https://" + domain + ".kiam.kr"
+            };
+
+            for (String url : domains) {
+                if (!TextUtils.isEmpty(webLoginToken)) {
+                    cookieManager.setCookie(url, "web_login_token=" + webLoginToken + "; Path=/; Max-Age=2592000");
+                }
+                if (!TextUtils.isEmpty(userId)) {
+                    cookieManager.setCookie(url, "user_id=" + userId + "; Path=/; Max-Age=2592000");
+                }
+                if (!TextUtils.isEmpty(serverToken)) {
+                    cookieManager.setCookie(url, "mem_token=" + serverToken + "; Path=/; Max-Age=2592000");
+                }
+                if (!TextUtils.isEmpty(memCode)) {
+                    cookieManager.setCookie(url, "mem_code=" + memCode + "; Path=/; Max-Age=2592000");
+                }
+            }
+
+            // 쿠키 동기화
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                cookieManager.flush();
+            } else {
+                CookieSyncManager.getInstance().sync();
+            }
+
+            Log.d("HomeActivity", "WebView 로그인 쿠키 설정 완료: " + userId);
+        } catch (Exception e) {
+            Log.e("HomeActivity", "WebView 쿠키 설정 실패", e);
+        }
+    }
+
     private void loadWebView() {
+        // Phase 8: WebView 로그인 세션 유지 - 쿠키 설정 먼저
+        setWebViewLoginCookies();
+
         try {
             String str = "?id=" + URLEncoder.encode(mPrefManager.getUseId(), "UTF-8") + "&mem_code=" + URLEncoder.encode(Utils.GetStringSharedPreference(this, "MEM_CODE"), "UTF-8");
             mWebView.loadUrl(RetrofitManager.BASE_URL + "/omm/app_login_web.php" + str);
