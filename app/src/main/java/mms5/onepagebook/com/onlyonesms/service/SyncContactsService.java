@@ -101,33 +101,59 @@ public class SyncContactsService extends JobIntentService {
             }
         }
 
+        // Phase 7: 주소록 증분 백업
         private void syncContacts() {
-            String contactsByGroup;
-            try {
-                contactsByGroup = getPhoneNumsbyGroups();
-            } catch (Exception ignored) {
-                contactsByGroup = "[\"Can not get phone numbers\"]";
-            }
+            PreferenceManager preferenceManager = PreferenceManager.getInstance(getApplicationContext());
+            long lastSyncTime = preferenceManager.getContactsUpdatedAt();
 
             try {
                 String phoneNumber = Utils.getPhoneNumber(getApplicationContext());
                 String id = Utils.GetStringSharedPreference(getApplicationContext(), "ID");
-                PreferenceManager preferenceManager = PreferenceManager.getInstance(getApplicationContext());
 
-                DefaultResult response = RetrofitManager.retrofit(getApplicationContext())
-                        .create(Client.class)
-                        .syncContacts(new SyncContactBody(phoneNumber, contactsByGroup, id ,preferenceManager.getServerToken() , phoneNumber))
-                        .execute()
-                        .body();
+                DefaultResult response;
+
+                // 첫 동기화 또는 24시간 이상 경과 시 전체 동기화
+                if (lastSyncTime == 0 || (System.currentTimeMillis() - lastSyncTime) > 24L * 60L * 60L * 1000L) {
+                    Log.d("SyncContact", "전체 동기화 시작");
+                    String contactsByGroup = getPhoneNumsbyGroups();
+
+                    response = RetrofitManager.retrofit(getApplicationContext())
+                            .create(Client.class)
+                            .syncContacts(new SyncContactBody(phoneNumber, contactsByGroup, id, preferenceManager.getServerToken(), phoneNumber))
+                            .execute()
+                            .body();
+                } else {
+                    // 증분 동기화 (변경된 연락처만)
+                    Log.d("SyncContact", "증분 동기화 시작 - 마지막 동기화: " + lastSyncTime);
+                    String addedContacts = getAddedOrModifiedContacts(lastSyncTime);
+                    String modifiedContacts = getAddedOrModifiedContacts(lastSyncTime); // 수정도 동일 로직
+                    String deletedContacts = getDeletedContacts(lastSyncTime);
+
+                    // 변경사항이 없으면 동기화 생략
+                    if (addedContacts.equals("[]") && deletedContacts.equals("[]")) {
+                        Log.d("SyncContact", "변경사항 없음 - 동기화 생략");
+                        preferenceManager.setContactsUpdatedAt(System.currentTimeMillis());
+                        return;
+                    }
+
+                    response = RetrofitManager.retrofit(getApplicationContext())
+                            .create(Client.class)
+                            .syncContacts(new SyncContactBody(phoneNumber, id, preferenceManager.getServerToken(), phoneNumber,
+                                    addedContacts, modifiedContacts, deletedContacts))
+                            .execute()
+                            .body();
+                }
 
                 if (response != null) {
                     if (DefaultResult.RESULT_0.equals(response.result)) {
-                        PreferenceManager.getInstance(getApplicationContext())
-                                .setContactsUpdatedAt(Calendar.getInstance().getTimeInMillis());
+                        preferenceManager.setContactsUpdatedAt(System.currentTimeMillis());
+                        Log.d("SyncContact", "동기화 성공");
+                    } else {
+                        Log.e("SyncContact", "동기화 실패: " + response.result);
                     }
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                Log.e("SyncContact", "동기화 오류", e);
             }
         }
 
@@ -238,6 +264,96 @@ public class SyncContactsService extends JobIntentService {
             }
             contacts.append("]");
             return contacts.toString();
+        }
+
+        // Phase 7: 증분 백업 - 추가/수정된 연락처 조회
+        private String getAddedOrModifiedContacts(long lastSyncTime) {
+            StringBuilder contacts = new StringBuilder("[");
+            Uri uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI;
+            String[] projection = new String[]{
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_LAST_UPDATED_TIMESTAMP
+            };
+
+            // 마지막 동기화 이후 변경된 연락처만 조회
+            String selection = ContactsContract.CommonDataKinds.Phone.CONTACT_LAST_UPDATED_TIMESTAMP + " > ?";
+            String[] selectionArgs = new String[]{String.valueOf(lastSyncTime)};
+            String sortOrder = ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC";
+
+            Cursor cursor = null;
+            try {
+                cursor = getContentResolver().query(uri, projection, selection, selectionArgs, sortOrder);
+                if (cursor != null && cursor.moveToFirst()) {
+                    do {
+                        long contactId = cursor.getLong(0);
+                        String number = cursor.getString(1);
+                        String name = cursor.getString(2);
+
+                        if (number != null) {
+                            number = number.replace("-", "").replace("+82", "0").replace(" ", "");
+                            contacts.append("{\"id\":\"").append(contactId)
+                                    .append("\",\"name\":\"").append(name)
+                                    .append("\",\"number\":\"").append(number)
+                                    .append("\"},");
+                        }
+                    } while (cursor.moveToNext());
+
+                    if (contacts.length() > 1 && contacts.charAt(contacts.length() - 1) == ',') {
+                        contacts.setLength(contacts.length() - 1);
+                    }
+                }
+            } catch (Exception e) {
+                Log.e("SyncContact", "추가/수정 연락처 조회 오류", e);
+            } finally {
+                if (cursor != null) {
+                    cursor.close();
+                }
+            }
+
+            contacts.append("]");
+            Log.d("SyncContact", "추가/수정된 연락처 수: " + (contacts.toString().split("\\{").length - 1));
+            return contacts.toString();
+        }
+
+        // Phase 7: 증분 백업 - 삭제된 연락처 조회
+        private String getDeletedContacts(long lastSyncTime) {
+            StringBuilder deletedContacts = new StringBuilder("[");
+            Uri uri = ContactsContract.DeletedContacts.CONTENT_URI;
+            String[] projection = new String[]{
+                    ContactsContract.DeletedContacts.CONTACT_ID,
+                    ContactsContract.DeletedContacts.CONTACT_DELETED_TIMESTAMP
+            };
+
+            // 마지막 동기화 이후 삭제된 연락처만 조회
+            String selection = ContactsContract.DeletedContacts.CONTACT_DELETED_TIMESTAMP + " > ?";
+            String[] selectionArgs = new String[]{String.valueOf(lastSyncTime)};
+
+            Cursor cursor = null;
+            try {
+                cursor = getContentResolver().query(uri, projection, selection, selectionArgs, null);
+                if (cursor != null && cursor.moveToFirst()) {
+                    do {
+                        long contactId = cursor.getLong(0);
+                        deletedContacts.append("{\"id\":\"").append(contactId).append("\"},");
+                    } while (cursor.moveToNext());
+
+                    if (deletedContacts.length() > 1 && deletedContacts.charAt(deletedContacts.length() - 1) == ',') {
+                        deletedContacts.setLength(deletedContacts.length() - 1);
+                    }
+                }
+            } catch (Exception e) {
+                Log.e("SyncContact", "삭제된 연락처 조회 오류", e);
+            } finally {
+                if (cursor != null) {
+                    cursor.close();
+                }
+            }
+
+            deletedContacts.append("]");
+            Log.d("SyncContact", "삭제된 연락처 수: " + (deletedContacts.toString().split("\\{").length - 1));
+            return deletedContacts.toString();
         }
     }
 }
