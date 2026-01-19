@@ -5,10 +5,13 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.text.TextUtils;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import com.klinker.android.send_message.ApnUtils;
 
@@ -42,6 +45,10 @@ public class CBMAutoSendService implements Constants {
     private CallMsg mMsgForSending;
     private String mSndNumber;
     private String mWhich;
+
+    // Phase 4: AsyncTask → ExecutorService
+    private final ExecutorService executorService = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
 
     public static void startWork(Context context, String number, String which) {
@@ -133,16 +140,18 @@ public class CBMAutoSendService implements Constants {
 
                     mSendTransaction = new Transaction(mContext, sendSettings);
 
-                    new SendMsgTask().execute();
+                    // Phase 4: AsyncTask → ExecutorService
+                    sendMessage();
                 }
             });
         }catch (Exception e) {
         }
     }
 
-    private class SendMsgTask extends AsyncTask<Void, Void, Void> {
-        @Override
-        protected Void doInBackground(Void... voids) {
+    // Phase 4: AsyncTask → ExecutorService로 교체
+    private void sendMessage() {
+        executorService.execute(() -> {
+            // Background work
             Utils.Log("SendMsgTask 1");
             Utils.Log("SendMsgTask " + mMsgForSending.imgpath);
             Utils.Log("SendMsgTask " + mMsgForSending.title);
@@ -190,22 +199,20 @@ public class CBMAutoSendService implements Constants {
                 Utils.Log("SendMsgTask 3 Exception");
                 RealmManager.writeLog("SendMsgTask 3 Exception" + e.getMessage());
             }
-            return null;
-        }
 
+            // UI 업데이트
+            mainHandler.post(() -> {
+                Message handlerMsg = new Message();
+                handlerMsg.what = HANDLER_SEND;
+                handler.sendMessage(handlerMsg);
+            });
+        });
+    }
 
-        @Override
-        protected void onPreExecute() {
-            super.onPreExecute();
-        }
-
-        @Override
-        protected void onPostExecute(Void aVoid) {
-            super.onPostExecute(aVoid);
-
-            Message msg = new Message();
-            msg.what = HANDLER_SEND;
-            handler.sendMessage(msg);
+    // Phase 4: Cleanup
+    public void destroy() {
+        if (executorService != null && !executorService.isShutdown()) {
+            executorService.shutdown();
         }
     }
 
