@@ -322,6 +322,14 @@ public class HomeActivity extends AppCompatActivity {
         mWebSettings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
         mWebSettings.setDomStorageEnabled(true);
         mWebSettings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+
+        // Phase 6: WebView 보안 강화 - XSS 방어
+        mWebSettings.setAllowFileAccess(false);
+        mWebSettings.setAllowContentAccess(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+            mWebSettings.setAllowFileAccessFromFileURLs(false);
+            mWebSettings.setAllowUniversalAccessFromFileURLs(false);
+        }
         loading_linear.setVisibility(View.VISIBLE);
         mWebView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         CookieManager cookieManager = CookieManager.getInstance();
@@ -563,6 +571,17 @@ public class HomeActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void goIamHome(String domain) {
+            // Phase 6: JavascriptInterface 입력 검증 - XSS 방어
+            if (domain == null) {
+                domain = "";
+            }
+            // 허용된 문자만 사용 (영문자, 숫자, 하이픈만)
+            if (!domain.matches("^[a-zA-Z0-9\\-]*$")) {
+                Utils.Log("Invalid domain parameter: " + domain);
+                domain = "kiam"; // 기본값으로 설정
+            }
+
+            final String safeDomain = domain;
             mWebView.post(new Runnable() {
                 @Override
                 public void run() {
@@ -571,10 +590,10 @@ public class HomeActivity extends AppCompatActivity {
                     } while (mWebView.canGoBack());
 
                     if (!mWebView.canGoBack()) {
-                        if (domain.equals("kiam") || domain.length() == 0) {
+                        if (safeDomain.equals("kiam") || safeDomain.length() == 0) {
                             mWebView.loadUrl("https://kiam.kr/m");
                         } else {
-                            mWebView.loadUrl("https://" + domain + ".kiam.kr/m");
+                            mWebView.loadUrl("https://" + safeDomain + ".kiam.kr/m");
                         }
                     }
                 }
@@ -975,6 +994,14 @@ public class HomeActivity extends AppCompatActivity {
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
             super.onReceivedHttpError(view, request, errorResponse);
+        }
+
+        // Phase 6: WebView 보안 강화 - SSL 오류 차단
+        @Override
+        public void onReceivedSslError(WebView view, android.webkit.SslErrorHandler handler, android.net.http.SslError error) {
+            // SSL 오류 발생 시 차단 (보안 강화)
+            handler.cancel();
+            Utils.Log("SSL Error blocked: " + error.toString());
         }
 
         @Override
