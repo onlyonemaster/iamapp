@@ -41,6 +41,10 @@ public class PreferenceManager {
 
     private static final String KEY_TOPICS = "com.onlyonesms.PreferenceManager.topics";
 
+    // Phase 10: 위치 기능 관련 설정
+    private static final String KEY_LOCATION_FEATURE_ENABLED = "com.onlyonesms.PreferenceManager.location_feature_enabled";
+    private static final String KEY_HAS_SEEN_LOCATION_DIALOG = "com.onlyonesms.PreferenceManager.has_seen_location_dialog";
+
     private static SharedPreferences pref;
     // Phase 3: 민감한 데이터용 암호화된 SharedPreferences
     private static SharedPreferences encryptedPref;
@@ -306,6 +310,27 @@ public class PreferenceManager {
     public void setBaseUrl(String baseUrl) {
         SharedPreferences.Editor editor = pref.edit();
         editor.putString(KEY_BASE_URL, baseUrl);
+        editor.apply();
+    }
+
+    // Phase 10: 위치 기능 설정 getter/setter
+    public boolean isLocationFeatureEnabled() {
+        return pref.getBoolean(KEY_LOCATION_FEATURE_ENABLED, false);
+    }
+
+    public void setLocationFeatureEnabled(boolean enabled) {
+        SharedPreferences.Editor editor = pref.edit();
+        editor.putBoolean(KEY_LOCATION_FEATURE_ENABLED, enabled);
+        editor.apply();
+    }
+
+    public boolean hasSeenLocationPermissionDialog() {
+        return pref.getBoolean(KEY_HAS_SEEN_LOCATION_DIALOG, false);
+    }
+
+    public void setHasSeenLocationPermissionDialog(boolean seen) {
+        SharedPreferences.Editor editor = pref.edit();
+        editor.putBoolean(KEY_HAS_SEEN_LOCATION_DIALOG, seen);
         editor.apply();
     }
 }

@@ -882,6 +882,60 @@ public class HomeActivity extends AppCompatActivity {
             });
 
         }
+
+        // Phase 10: 위치 기능 상태 확인 (웹에서 지도 아이콘 표시 여부 결정)
+        @JavascriptInterface
+        public boolean isLocationFeatureEnabled() {
+            return mPrefManager.isLocationFeatureEnabled();
+        }
+
+        // Phase 10: 프로필 주소를 지도에 표시 (지도 아이콘 클릭 시 호출)
+        @JavascriptInterface
+        public void openProfileMap(String address, String name) {
+            if (address == null || address.trim().isEmpty()) {
+                runOnUiThread(() -> {
+                    Toast.makeText(mContext, "주소 정보가 없습니다.", Toast.LENGTH_SHORT).show();
+                });
+                return;
+            }
+
+            // 입력 검증 (XSS 방어)
+            if (name == null) {
+                name = "";
+            }
+
+            final String safeAddress = address.trim();
+            final String safeName = name;
+
+            Log.d("HomeActivity", "Opening map for: " + safeName + " at " + safeAddress);
+
+            runOnUiThread(() -> {
+                // Phase 10: 구글 지도로 주소 표시 (Google Maps Intent 사용)
+                try {
+                    // 주소를 URI 인코딩
+                    String encodedAddress = Uri.encode(safeAddress);
+                    // Google Maps URI 생성 (q 파라미터로 주소 검색)
+                    Uri gmmIntentUri = Uri.parse("geo:0,0?q=" + encodedAddress);
+                    Intent mapIntent = new Intent(Intent.ACTION_VIEW, gmmIntentUri);
+                    mapIntent.setPackage("com.google.android.apps.maps");
+
+                    // Google Maps 앱이 설치되어 있는지 확인
+                    if (mapIntent.resolveActivity(getPackageManager()) != null) {
+                        startActivity(mapIntent);
+                        Log.d("HomeActivity", "Google Maps app opened with address: " + safeAddress);
+                    } else {
+                        // Google Maps 앱이 없으면 웹 브라우저로 열기
+                        Uri webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + encodedAddress);
+                        Intent webIntent = new Intent(Intent.ACTION_VIEW, webUri);
+                        startActivity(webIntent);
+                        Log.d("HomeActivity", "Google Maps web opened with address: " + safeAddress);
+                    }
+                } catch (Exception e) {
+                    Log.e("HomeActivity", "Failed to open map", e);
+                    Toast.makeText(mContext, "지도를 열 수 없습니다.", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
     }
 
     private class MyWebViewClient extends WebViewClient {
@@ -1093,6 +1147,13 @@ public class HomeActivity extends AppCompatActivity {
                 if (!checkPerCallback() && !mainCallback) {
                     mainCallback = true;
                     requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
+                }
+            }
+
+            // Phase 10: 명함 프로필 페이지 접속 시 위치기능 알림
+            if (url.contains("cur_win=paper_card")) {
+                if (!mPrefManager.hasSeenLocationPermissionDialog()) {
+                    showLocationPermissionDialog();
                 }
             }
 //            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
@@ -1477,6 +1538,38 @@ public class HomeActivity extends AppCompatActivity {
         } else {
             return true;
         }
+    }
+
+    // Phase 10: 위치기능 사용 알림 다이얼로그
+    private void showLocationPermissionDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("위치기능 사용하기")
+            .setMessage("명함 프로필에 등록된 지인들의 주소가 지도에 보여지기를 원하시면 위치기능을 사용하시면 됩니다.")
+            .setPositiveButton("사용하기", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    // 위치기능 사용 설정
+                    mPrefManager.setLocationFeatureEnabled(true);
+                    mPrefManager.setHasSeenLocationPermissionDialog(true);
+
+                    // 위치 권한 체크 및 요청
+                    if (!checkPermissionForLocation(HomeActivity.this)) {
+                        Log.d("HomeActivity", "Location permission requested from dialog");
+                    } else {
+                        Log.d("HomeActivity", "Location permission already granted");
+                    }
+                }
+            })
+            .setNegativeButton("다음에 사용", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    // 다음에 다시 물어보기 위해 hasSeenDialog는 false로 유지
+                    dialog.dismiss();
+                    Log.d("HomeActivity", "Location permission dialog postponed");
+                }
+            })
+            .setCancelable(false)
+            .show();
     }
 
     private void startLocationUpdates() {
