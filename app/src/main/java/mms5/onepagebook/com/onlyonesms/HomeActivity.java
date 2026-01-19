@@ -1480,10 +1480,17 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void startLocationUpdates() {
-        //FusedLocationProviderClient의 인스턴스를 생성.
-        mFusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this);
+        // Phase 9-3: FusedLocationProviderClient 재생성 방지 (재사용)
+        if (mFusedLocationProviderClient == null) {
+            mFusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this);
+            Log.d("HomeActivity", "FusedLocationProviderClient created");
+        } else {
+            Log.d("HomeActivity", "Reusing existing FusedLocationProviderClient");
+        }
+
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                 && ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            Log.w("HomeActivity", "Location permission not granted");
             return;
         }
 
@@ -1511,6 +1518,7 @@ public class HomeActivity extends AppCompatActivity {
     private void requestNewLocation() {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                 && ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            Log.w("HomeActivity", "Location permission not granted for new request");
             return;
         }
 
@@ -1518,7 +1526,34 @@ public class HomeActivity extends AppCompatActivity {
         if (mLocationCallback == null) {
             mLocationCallback = new SafeLocationCallback(this);
         }
-        mFusedLocationProviderClient.requestLocationUpdates(mLocationRequest, mLocationCallback, Looper.myLooper());
+
+        // Phase 9-3: 에러 핸들링 및 타임아웃 처리
+        try {
+            Log.d("HomeActivity", "Requesting new location updates");
+            mFusedLocationProviderClient.requestLocationUpdates(mLocationRequest, mLocationCallback, Looper.myLooper());
+
+            // Phase 9-3: 10초 타임아웃 설정
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (mLastLocation == null) {
+                    Log.w("HomeActivity", "Location request timeout (10 seconds)");
+                    // 타임아웃 시 LocationCallback 제거
+                    if (mFusedLocationProviderClient != null && mLocationCallback != null) {
+                        mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+                    }
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "위치 정보를 가져올 수 없습니다. 잠시 후 다시 시도해주세요.", Toast.LENGTH_SHORT).show();
+                    });
+                }
+            }, 10000); // 10초 타임아웃
+        } catch (SecurityException e) {
+            // Phase 9-3: 권한 관련 예외 처리
+            Log.e("HomeActivity", "SecurityException while requesting location", e);
+            Toast.makeText(this, "위치 권한이 필요합니다.", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            // Phase 9-3: 기타 예외 처리
+            Log.e("HomeActivity", "Exception while requesting location", e);
+            Toast.makeText(this, "위치 서비스 오류가 발생했습니다.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     // Phase 9-1: 메모리 누수 해결 - static inner class + WeakReference
@@ -1680,10 +1715,13 @@ public class HomeActivity extends AppCompatActivity {
         OnlyOneApplication.mainOpen = false;
 
         // Phase 9-1: 메모리 누수 방지 - LocationCallback 정리
+        // Phase 9-3: FusedLocationProviderClient도 null로 설정
         if (mFusedLocationProviderClient != null && mLocationCallback != null) {
             try {
                 mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+                Log.d("HomeActivity", "LocationCallback removed in onDestroy");
                 mLocationCallback = null;
+                mFusedLocationProviderClient = null;
             } catch (Exception e) {
                 Log.e("HomeActivity", "LocationCallback 제거 실패", e);
             }
