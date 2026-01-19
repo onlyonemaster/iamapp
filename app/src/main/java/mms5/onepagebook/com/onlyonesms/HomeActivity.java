@@ -265,11 +265,34 @@ public class HomeActivity extends AppCompatActivity {
             }
         }
         else if (requestCode == REQUEST_PERMISSION_LOCATION) {
-            if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                // Phase 9-2: 권한 승인 시 위치 업데이트 시작
                 startLocationUpdates();
-
+                Log.d("HomeActivity", "Location permission granted");
             } else {
-                Toast.makeText(this, "권한이 없어 해당 기능을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show();
+                // Phase 9-2: 권한 거부 시 친절한 안내
+                boolean shouldShowRationale = false;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    shouldShowRationale = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION);
+                }
+
+                if (shouldShowRationale) {
+                    // 사용자가 "다시 묻지 않음"을 선택하지 않은 경우
+                    new AlertDialog.Builder(this)
+                        .setTitle("위치 권한 필요")
+                        .setMessage("명함 프로필의 주소를 지도에서 확인하려면 위치 권한이 필요합니다.")
+                        .setPositiveButton("설정으로 이동", (dialog, which) -> {
+                            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                            intent.setData(Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        })
+                        .setNegativeButton("취소", null)
+                        .show();
+                } else {
+                    // "다시 묻지 않음"을 선택한 경우 또는 첫 거부
+                    Toast.makeText(this, "위치 권한이 거부되었습니다. 설정에서 권한을 허용해주세요.", Toast.LENGTH_LONG).show();
+                }
+                Log.w("HomeActivity", "Location permission denied");
             }
         } else {
             String phoneNo = Utils.getPhoneNumber(HomeActivity.this);
@@ -424,7 +447,12 @@ public class HomeActivity extends AppCompatActivity {
                 }
             }
         });
-        mLocationRequest = LocationRequest.create().setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY).setInterval(60 * 1000);
+        // Phase 9-2: 배터리 드레인 개선 - HIGH_ACCURACY → BALANCED_POWER_ACCURACY
+        // HIGH_ACCURACY는 GPS 사용으로 배터리 소모가 크므로 BALANCED_POWER_ACCURACY 사용
+        // BALANCED_POWER_ACCURACY는 WiFi, 기지국 정보를 활용하여 배터리 효율적
+        mLocationRequest = LocationRequest.create()
+                .setPriority(LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY)
+                .setInterval(60 * 1000);
         loadWebView();
 
 //        if (!isRedirection()) {
@@ -1458,8 +1486,33 @@ public class HomeActivity extends AppCompatActivity {
                 && ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             return;
         }
-        // 기기의 위치에 관한 정기 업데이트를 요청하는 메서드 실행
-        // 지정한 루퍼 스레드(Looper.myLooper())에서 콜백(mLocationCallback)으로 위치 업데이트를 요청
+
+        // Phase 9-2: 캐시된 위치 먼저 확인 (빠른 응답, 배터리 절약)
+        mFusedLocationProviderClient.getLastLocation()
+                .addOnSuccessListener(this, location -> {
+                    if (location != null) {
+                        // 캐시된 위치가 있으면 즉시 사용
+                        Log.d("HomeActivity", "Using cached location");
+                        onLocationChanged(location);
+                    } else {
+                        // 캐시된 위치가 없으면 새로 요청
+                        Log.d("HomeActivity", "No cached location, requesting new location");
+                        requestNewLocation();
+                    }
+                })
+                .addOnFailureListener(this, e -> {
+                    // 캐시 조회 실패 시 새로 요청
+                    Log.e("HomeActivity", "Failed to get cached location", e);
+                    requestNewLocation();
+                });
+    }
+
+    // Phase 9-2: 새로운 위치 업데이트 요청
+    private void requestNewLocation() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
 
         // Phase 9-1: LocationCallback 초기화
         if (mLocationCallback == null) {
@@ -1497,6 +1550,20 @@ public class HomeActivity extends AppCompatActivity {
         if (location == null) {
             Log.w("HomeActivity", "Location is null");
             return;
+        }
+
+        // Phase 9-2: 위치 정확도 검증
+        float accuracy = location.getAccuracy();
+        if (accuracy > 500) {
+            // 정확도가 500m 이상이면 너무 부정확하므로 경고
+            Log.w("HomeActivity", "Location accuracy too low: " + accuracy + "m");
+            // 너무 부정확하지만 일단 사용 (사용자에게 대략적인 위치라도 제공)
+        } else if (accuracy > 100) {
+            // 정확도가 100-500m 사이면 보통 수준
+            Log.i("HomeActivity", "Location accuracy moderate: " + accuracy + "m");
+        } else {
+            // 정확도가 100m 이하면 양호
+            Log.d("HomeActivity", "Location accuracy good: " + accuracy + "m");
         }
 
         mLastLocation = location;
