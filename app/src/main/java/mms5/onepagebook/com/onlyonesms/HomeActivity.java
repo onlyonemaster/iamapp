@@ -92,6 +92,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.URISyntaxException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -1414,12 +1415,36 @@ public class HomeActivity extends AppCompatActivity {
     private Boolean checkPermissionForLocation(Context context) {
         // Android 6.0 Marshmallow 이상에서는 위치 권한에 추가 런타임 권한이 필요
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            boolean hasFineLocation = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean hasCoarseLocation = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+
+            // Phase 9-1: Android 10+ 백그라운드 위치 권한 체크
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                boolean hasBackgroundLocation = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+
+                if (!hasFineLocation || !hasCoarseLocation) {
+                    // 기본 위치 권한 요청
+                    ActivityCompat.requestPermissions(this, new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    }, REQUEST_PERMISSION_LOCATION);
+                    return false;
+                } else if (!hasBackgroundLocation) {
+                    // 백그라운드 위치 권한 요청 (별도로)
+                    ActivityCompat.requestPermissions(this, new String[]{
+                        Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                    }, REQUEST_PERMISSION_LOCATION);
+                    return false;
+                }
                 return true;
             } else {
-                // 권한이 없으므로 권한 요청 알림 보내기
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_PERMISSION_LOCATION);
-                return false;
+                // Android 9 이하: 기본 위치 권한만 체크
+                if (hasFineLocation) {
+                    return true;
+                } else {
+                    ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_PERMISSION_LOCATION);
+                    return false;
+                }
             }
         } else {
             return true;
@@ -1436,29 +1461,65 @@ public class HomeActivity extends AppCompatActivity {
         // 기기의 위치에 관한 정기 업데이트를 요청하는 메서드 실행
         // 지정한 루퍼 스레드(Looper.myLooper())에서 콜백(mLocationCallback)으로 위치 업데이트를 요청
 
+        // Phase 9-1: LocationCallback 초기화
+        if (mLocationCallback == null) {
+            mLocationCallback = new SafeLocationCallback(this);
+        }
         mFusedLocationProviderClient.requestLocationUpdates(mLocationRequest, mLocationCallback, Looper.myLooper());
     }
 
-    private LocationCallback mLocationCallback = new LocationCallback() { //Creating anonymous class to provide our own implementation for onLocationResult
+    // Phase 9-1: 메모리 누수 해결 - static inner class + WeakReference
+    private static class SafeLocationCallback extends LocationCallback {
+        private final WeakReference<HomeActivity> activityRef;
+
+        SafeLocationCallback(HomeActivity activity) {
+            this.activityRef = new WeakReference<>(activity);
+        }
 
         @Override
         public void onLocationResult(LocationResult locationResult) {
             super.onLocationResult(locationResult);
+            HomeActivity activity = activityRef.get();
+            if (activity == null || activity.isFinishing()) {
+                return;
+            }
             Location location = locationResult.getLastLocation();
-            onLocationChanged(location);
+            activity.onLocationChanged(location);
         }
-    };
+    }
+
+    private LocationCallback mLocationCallback;
 
 
     // 시스템으로 부터 받은 위치정보를 화면에 갱신해주는 메소드
     private void onLocationChanged(Location location) {
+        // Phase 9-1: null 체크 추가하여 크래시 방지
+        if (location == null) {
+            Log.w("HomeActivity", "Location is null");
+            return;
+        }
+
         mLastLocation = location;
+
+        // Phase 9-1: WebView null 체크 및 Activity 상태 체크
+        if (mWebView == null || isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())) {
+            Log.w("HomeActivity", "WebView is null or Activity is finishing/destroyed");
+            if (mFusedLocationProviderClient != null && mLocationCallback != null) {
+                mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+            }
+            return;
+        }
 
         mWebView.post(new Runnable() {
             @Override
             public void run() {
-                mWebView.loadUrl("javascript:recvPhonePos('" + mLastLocation.getLatitude() + "' ,'" + mLastLocation.getLongitude() + "' )");
-                mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+                // Phase 9-1: WebView 다시 한 번 체크 (post 실행 시점에도 null일 수 있음)
+                if (mWebView != null && !isFinishing()) {
+                    mWebView.loadUrl("javascript:recvPhonePos('" + mLastLocation.getLatitude() + "' ,'" + mLastLocation.getLongitude() + "' )");
+                }
+                if (mFusedLocationProviderClient != null && mLocationCallback != null) {
+                    mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+                }
             }
         });
     }
@@ -1550,6 +1611,16 @@ public class HomeActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         OnlyOneApplication.mainOpen = false;
+
+        // Phase 9-1: 메모리 누수 방지 - LocationCallback 정리
+        if (mFusedLocationProviderClient != null && mLocationCallback != null) {
+            try {
+                mFusedLocationProviderClient.removeLocationUpdates(mLocationCallback);
+                mLocationCallback = null;
+            } catch (Exception e) {
+                Log.e("HomeActivity", "LocationCallback 제거 실패", e);
+            }
+        }
     }
 
     private void getCardShort() {
