@@ -34,8 +34,6 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 
-import com.squareup.otto.Subscribe;
-
 import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -132,6 +130,15 @@ public class MainActivity extends AppCompatActivity implements Constants {
         mContext = getApplicationContext();
         setContentView(R.layout.activity_main);
         initView();
+
+        // Phase 5: Otto EventBus → LiveData 교체
+        BusManager.getInstance().getEventLiveData().observe(this, event -> {
+            if (event instanceof Refresh) {
+                receivedRefresh((Refresh) event);
+            } else if (event instanceof Finish) {
+                receivedFinish((Finish) event);
+            }
+        });
     }
 
     private void initView() {
@@ -552,14 +559,12 @@ public class MainActivity extends AppCompatActivity implements Constants {
         }*/
     }
 
-    @SuppressWarnings("unused")
-    @Subscribe
+    // Phase 5: @Subscribe 제거, LiveData observe로 이동
     public void receivedRefresh(Refresh refresh) {
         loadStatics();
     }
 
-    @SuppressWarnings("unused")
-    @Subscribe
+    // Phase 5: @Subscribe 제거, LiveData observe로 이동
     public void receivedFinish(Finish finish) {
     }
 
