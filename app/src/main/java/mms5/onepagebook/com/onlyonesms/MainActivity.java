@@ -34,6 +34,8 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import com.google.firebase.messaging.FirebaseMessaging;
+
 import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -123,8 +125,9 @@ public class MainActivity extends AppCompatActivity implements Constants {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // 절전 방지 기능 추가
-        super.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // 절전 방지 기능 제거 (배터리 소모 방지)
+        // 필요 시 메시지 발송 중에만 활성화
+        // super.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         sQLiteDBHelperDao = new SQLiteDBHelperDao(this);
         mContext = getApplicationContext();
@@ -139,6 +142,44 @@ public class MainActivity extends AppCompatActivity implements Constants {
                 receivedFinish((Finish) event);
             }
         });
+
+        // Firebase 푸시 알림 - FCM 토큰 초기화 (2026-02-12 추가)
+        initializeFCMToken();
+    }
+
+    /**
+     * Firebase Cloud Messaging (FCM) 토큰 초기화
+     * 앱 시작 시 FCM 토큰을 획득하여 서버에 전송
+     */
+    private void initializeFCMToken() {
+        FirebaseMessaging.getInstance().getToken()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.w("FCM", "FCM 토큰 획득 실패", task.getException());
+                        return;
+                    }
+
+                    // 성공적으로 토큰 획득
+                    String token = task.getResult();
+                    Log.d("FCM", "FCM Token: " + token);
+
+                    // 토큰을 WebView에 전송 (HomeActivity에서 처리)
+                    if (token != null && !token.isEmpty()) {
+                        sendTokenToServer(token);
+                    }
+                });
+    }
+
+    /**
+     * FCM 토큰을 서버에 전송
+     * @param token Firebase Cloud Messaging 토큰
+     */
+    private void sendTokenToServer(String token) {
+        // 토큰을 SharedPreference에 저장
+        Utils.PutSharedPreference(this, "fcm_token", token);
+
+        Log.d("FCM", "FCM 토큰이 저장되었습니다: " + token);
+        // 추후 HomeActivity에서 이 토큰을 웹 서버로 전송
     }
 
     private void initView() {
@@ -199,8 +240,23 @@ public class MainActivity extends AppCompatActivity implements Constants {
         mTextID = findViewById(R.id.tv_id);
         mPrefManager = PreferenceManager.getInstance(getApplicationContext());
         String userJson = mPrefManager.getUseJson();
-        UserInfo userInfo = GsonManager.getGson().fromJson(userJson, UserInfo.class);
-        mTextID.setText(userInfo.id);
+
+        // NPE 방지: null 체크 추가
+        if (userJson != null && !userJson.isEmpty()) {
+            try {
+                UserInfo userInfo = GsonManager.getGson().fromJson(userJson, UserInfo.class);
+                if (userInfo != null && userInfo.id != null) {
+                    mTextID.setText(userInfo.id);
+                } else {
+                    mTextID.setText("로그인 필요");
+                }
+            } catch (Exception e) {
+                Log.e("MainActivity", "User JSON parse error", e);
+                mTextID.setText("오류");
+            }
+        } else {
+            mTextID.setText("로그인 필요");
+        }
 
         mProgressBar = findViewById(R.id.progress);
         mProgressBar.setVisibility(View.GONE);
@@ -314,6 +370,7 @@ public class MainActivity extends AppCompatActivity implements Constants {
 
 
                 Intent intent = new Intent(MainActivity.this, LogInActivity.class);
+                intent.putExtra("EXPLICIT_LOGOUT", true);
                 startActivity(intent);
 
                 OnlyOneApplication.FinishAct();
@@ -358,7 +415,19 @@ public class MainActivity extends AppCompatActivity implements Constants {
             @Override
             public void onClick(DialogInterface dialogInterface, int i) {
                 dialogInterface.dismiss();
-                requestPermissions(Utils.checkPermissionsCallback(MainActivity.this));
+                // Google Play 정책: 권한 요청 전 설명 다이얼로그 표시
+                final String[] permissionsToRequest = Utils.checkPermissionsCallback(MainActivity.this);
+                Utils.showPermissionRationaleDialog(
+                    MainActivity.this,
+                    permissionsToRequest,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            // 사용자가 "권한 허용" 버튼을 누른 후 실제 권한 요청
+                            requestPermissions(permissionsToRequest);
+                        }
+                    }
+                );
             }
         });
         commonDialog.show();
@@ -476,6 +545,7 @@ public class MainActivity extends AppCompatActivity implements Constants {
                                     Utils.PutSharedPreference(mContext, PREF_CHECK5, false);
 
                                     Intent intent = new Intent(MainActivity.this, LogInActivity.class);
+                                    intent.putExtra("EXPLICIT_LOGOUT", true);
                                     startActivity(intent);
 
                                     OnlyOneApplication.FinishAct();

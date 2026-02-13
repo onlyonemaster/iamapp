@@ -17,7 +17,7 @@ public class OnePageBootReceiver extends BroadcastReceiver {
         this.context = context;
         if (Intent.ACTION_BOOT_COMPLETED.equals(act) ||
                 Intent.ACTION_POWER_CONNECTED.equals(act)) {
-            CheckTaskService.enqueue(context);
+            CheckTaskService.start(context);
             SyncContactsService.enqueue(context);
             startSMSDetectService();
         }

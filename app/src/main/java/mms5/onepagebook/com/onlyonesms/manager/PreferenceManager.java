@@ -333,4 +333,21 @@ public class PreferenceManager {
         editor.putBoolean(KEY_HAS_SEEN_LOCATION_DIALOG, seen);
         editor.apply();
     }
+
+    // ===== 2025-01-22 추가: 배터리 최적화 관련 메서드 =====
+    /**
+     * long 타입 값 저장
+     */
+    public void setLong(String key, long value) {
+        SharedPreferences.Editor editor = pref.edit();
+        editor.putLong(key, value);
+        editor.apply();
+    }
+
+    /**
+     * long 타입 값 조회
+     */
+    public long getLong(String key, long defaultValue) {
+        return pref.getLong(key, defaultValue);
+    }
 }

@@ -2,8 +2,12 @@
 <!--    <string name="app_name">IAMOnlyone</string>-->
     <string name="app_name">.IAM.\n아이엠플랫폼</string>
     <string name="app_name_munja">온리원문자</string>
-    <string name="notification_channel_alarm_description">IAMOnlyone 알림 채널입니다.</string>
-    <string name="default_notification_channel_id">mms5.onepagebook.com.onlyonesms.manager.PushManager.alarm</string>
+    <!-- Google Play 정책: 알림 채널 ID 및 설명 개선 -->
+    <string name="notification_channel_messages_name">메시지 알림</string>
+    <string name="notification_channel_alarm_description">문자 발송 요청 및 시스템 알림을 받습니다.</string>
+    <string name="default_notification_channel_id">iam_messages</string>
+    <string name="notification_channel_service_name">백그라운드 서비스</string>
+    <string name="notification_channel_service_description">문자 발송 처리를 위한 백그라운드 작업입니다.</string>
     <string name="label_id">아이디</string>
     <string name="label_pw">비밀번호</string>
     <string name="label_login">로그인</string>
@@ -15,6 +19,8 @@
     <string name="auto_login">자동 로그인</string>
     <string name="with_web_login">웹과 동시 로그인</string>
     <string name="privacy_policy"><u>개인정보처리정책</u></string>
+    <!-- Google Play 정책: 개인정보처리방침 공개 URL (HTTPS 필수) -->
+    <string name="privacy_policy_url">https://kiam.kr/m/privacy.php</string>
     <string name="msg_please_type_id">아이디를 입력해주세요.</string>
     <string name="msg_please_type_pw">비밀번호를 입력해주세요.</string>
     <string name="main_new_text1">-앱에서 발송시 문자의 발신내역 유지/삭제 선택</string>
@@ -307,5 +313,37 @@
         <item>일주일 1회</item>
         <item>한달 1회</item>
     </string-array>
+
+    <!-- 런타임 권한 설명 (Google Play 정책 준수) -->
+    <string name="permission_rationale_title">권한 요청 안내</string>
+    <string name="permission_rationale_message">IAM 앱의 핵심 기능을 사용하기 위해 다음 권한이 필요합니다:\n\n</string>
+
+    <!-- SMS 권한 설명 -->
+    <string name="permission_sms_title">문자 메시지 권한</string>
+    <string name="permission_sms_rationale">📱 문자 메시지 권한이 필요합니다\n\n<b>사용 목적:</b>\n• PC에서 요청한 문자를 스마트폰에서 발송\n• 발송 내역 확인 및 관리\n• 예약 문자 발송\n\n<b>필수 권한:</b>\n이 권한 없이는 앱의 핵심 기능인 문자 발송을 사용할 수 없습니다.</string>
+
+    <!-- 저장소 권한 설명 -->
+    <string name="permission_storage_title">저장소 권한</string>
+    <string name="permission_storage_rationale">📂 저장소 권한이 필요합니다\n\n<b>사용 목적:</b>\n• MMS 발송 시 이미지/동영상 첨부\n• 명함 이미지 업로드\n• 프로필 사진 등록\n\n<b>필수 권한:</b>\n멀티미디어 메시지(MMS) 발송을 위해 필요합니다.</string>
+
+    <!-- 알림 권한 설명 -->
+    <string name="permission_notification_title">알림 권한</string>
+    <string name="permission_notification_rationale">🔔 알림 권한이 필요합니다\n\n<b>사용 목적:</b>\n• 새로운 문자 발송 요청 알림\n• 예약 문자 발송 상태 알림\n• 시스템 공지사항 수신\n\n<b>선택 권한:</b>\n알림을 거부해도 앱 사용은 가능하지만, 실시간 알림을 받을 수 없습니다.</string>
+
+    <!-- 전화 권한 설명 -->
+    <string name="permission_phone_title">전화 권한</string>
+    <string name="permission_phone_rationale">📞 전화 상태 권한이 필요합니다\n\n<b>사용 목적:</b>\n• 전화번호 자동 인식\n• 통화 중 문자 발송 중단 (배터리 절약)\n• 단말기 고유 번호 확인\n\n<b>필수 권한:</b>\n사용자 인증 및 문자 발송 관리를 위해 필요합니다.</string>
+
+    <!-- 카메라 권한 설명 -->
+    <string name="permission_camera_title">카메라 권한</string>
+    <string name="permission_camera_rationale">📷 카메라 권한이 필요합니다\n\n<b>사용 목적:</b>\n• 명함 촬영 및 OCR 인식\n• 프로필 사진 촬영\n• MMS 사진 첨부\n\n<b>선택 권한:</b>\n카메라 기능을 사용하지 않으면 권한 거부 가능합니다.</string>
+
+    <!-- 권한 설정 버튼 텍스트 -->
+    <string name="permission_btn_allow">권한 허용</string>
+    <string name="permission_btn_deny">거부</string>
+    <string name="permission_btn_settings">설정으로 이동</string>
+
+    <!-- 권한 거부 시 안내 -->
+    <string name="permission_denied_message">일부 기능이 제한될 수 있습니다.\n설정에서 권한을 변경할 수 있습니다.</string>
 
 </resources>

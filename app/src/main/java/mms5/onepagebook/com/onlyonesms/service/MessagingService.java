@@ -119,6 +119,7 @@ public class MessagingService extends FirebaseMessagingService {
     private static final long MAYBE_SENDING_DURATION = 1 * 60 * 1000L;
 
     private Context m_context;
+    private volatile boolean isServiceRunning = true;  // Service 생명주기 플래그
 
     @Override
     public void onNewToken(String newToken) {
@@ -131,6 +132,13 @@ public class MessagingService extends FirebaseMessagingService {
     public void onCreate() {
         super.onCreate();
         m_context = getApplicationContext();
+        isServiceRunning = true;
+    }
+
+    @Override
+    public void onDestroy() {
+        isServiceRunning = false;  // Service 종료 플래그 설정
+        super.onDestroy();
     }
 
     @Override
@@ -216,8 +224,22 @@ public class MessagingService extends FirebaseMessagingService {
             Log.i(getString(R.string.app_name), "sendType: " + sendType);
             Log.i(getString(R.string.app_name), "idx: " + idx);
 
+            // Step 1: 메시지 준비 (기존 로직)
             prepareSending(idx);
+
+            // Step 2: 모든 FCM 수신 시 CheckTaskService 실행 (send_type 무관)
+            // - CheckTaskService가 check_task.php를 호출하여 처리할 작업 확인
+            // - ApnUtils 의존 없이 동작 (prepareSending의 ApnUtils 실패 대비)
+            RealmManager.writeLog("FCM Received - Starting CheckTaskService (send_type=" + sendType + ")");
+            try {
+                CheckTaskService.start(m_context);
+            } catch (Exception e) {
+                RealmManager.writeMessageLog("CheckTaskService start error: " + e);
+            }
+
+            // Step 3: 알림 표시
             showNoti(m_context);
+
         } catch (Exception e) {
             RealmManager.writeMessageLog("handleMessage error: " + e);
         }
@@ -314,6 +336,12 @@ public class MessagingService extends FirebaseMessagingService {
             ApnUtils.initDefaultApns(getApplicationContext(), new ApnUtils.OnApnFinishedListener() {
                 @Override
                 public void onFinished() {
+                    // Service가 종료된 경우 WorkingThread 시작하지 않음
+                    if (!isServiceRunning) {
+                        Log.w("MessagingService", "Service already destroyed, skip WorkingThread");
+                        return;
+                    }
+
                     mSettings = Settings.get(getApplicationContext(), true);
                     com.klinker.android.send_message.Settings sendSettings = new com.klinker.android.send_message.Settings();
                     sendSettings.setMmsc(mSettings.getMmsc());
@@ -466,10 +494,13 @@ public class MessagingService extends FirebaseMessagingService {
                 StringBuffer sbEndTime = new StringBuffer();
 
                 RealmManager.writeMessageLog("handleTask message realm start");
-                Realm realm = Realm.getDefaultInstance();
-                completeFailTask(realm);
-                Bitmap[] images = task.imageBitmaps(getApplicationContext());
-                RealmManager.addReservations(realm, task);
+                Realm realm = null;
+                Bitmap[] images = null;
+                try {
+                    realm = Realm.getDefaultInstance();
+                    completeFailTask(realm);
+                    images = task.imageBitmaps(getApplicationContext());
+                    RealmManager.addReservations(realm, task);
                 RealmResults<Reservation> reservations = RealmManager.loadReservations(realm);
                 for (int i = 0; i < reservations.size(); i++) {
                     Reservation reservation = reservations.get(i);
@@ -548,13 +579,14 @@ public class MessagingService extends FirebaseMessagingService {
                 Utils.PutSharedPreference(context, PREF_ET, "");
                 Utils.PutSharedPreference(context, PREF_SENT, "");
 
-                for (Bitmap image : images) {
-                    if (!image.isRecycled()) {
-                        image.recycle();
+                    if (images != null) {
+                        for (Bitmap image : images) {
+                            if (!image.isRecycled()) {
+                                image.recycle();
+                            }
+                        }
                     }
-                }
 
-                try {
                     RealmResults<Reservation> not = RealmManager.loadNotSentReservations(realm, task.reqid);
                     ArrayList<String> errorList = new ArrayList<>();
                     for (int i = 0; i < not.size(); i++) {
@@ -563,10 +595,12 @@ public class MessagingService extends FirebaseMessagingService {
                     RealmManager.writeMessageLog("handleTask completeTask start ");
                     completeTask(realm, task.reqid, errorList);
 
-                    realm.close();
-
                 } catch (Exception e) {
-                    RealmManager.writeMessageLog("handleTask completeTask error :" + e);
+                    RealmManager.writeMessageLog("handleTask error :" + e);
+                } finally {
+                    if (realm != null && !realm.isClosed()) {
+                        realm.close();
+                    }
                 }
 
             } catch (Exception e) {
@@ -754,20 +788,25 @@ public class MessagingService extends FirebaseMessagingService {
 
         private void removeSentMessage(final Context context, final Uri uri) {
             final ArrayList<String> ids = new ArrayList<>();
-            Cursor cursor = context.getContentResolver().query(uri, null, null, null, null);
+            Cursor cursor = null;
 
+            try {
+                cursor = context.getContentResolver().query(uri, null, null, null, null);
 
-            if (cursor != null) {
-                if (cursor.moveToFirst()) {
+                if (cursor != null && cursor.moveToFirst()) {
                     do {
                         int idIdx = cursor.getColumnIndex(Telephony.BaseMmsColumns._ID);
-                        int id = cursor.getInt(idIdx);
-                        int dateIdx = cursor.getColumnIndex(Telephony.BaseMmsColumns.DATE);
-                        long date = cursor.getLong(dateIdx) * 1000;
-                        long time = Calendar.getInstance().getTimeInMillis() - date;
+                        if (idIdx >= 0) {  // 컬럼 존재 확인
+                            int id = cursor.getInt(idIdx);
+                            int dateIdx = cursor.getColumnIndex(Telephony.BaseMmsColumns.DATE);
+                            if (dateIdx >= 0) {  // 컬럼 존재 확인
+                                long date = cursor.getLong(dateIdx) * 1000;
+                                long time = Calendar.getInstance().getTimeInMillis() - date;
 
-                        if (MAYBE_SENDING_DURATION > time) {
-                            ids.add(String.valueOf(id));
+                                if (MAYBE_SENDING_DURATION > time) {
+                                    ids.add(String.valueOf(id));
+                                }
+                            }
                         }
 //                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
 //                                int creatorIdx = cursor.getColumnIndex(Telephony.BaseMmsColumns.CREATOR);
@@ -788,8 +827,14 @@ public class MessagingService extends FirebaseMessagingService {
 //                            }
                     } while (cursor.moveToNext());
                 }
-                cursor.close();
+            } catch (Exception e) {
+                Log.e("MessagingService", "removeSentMessage error", e);
+            } finally {
+                if (cursor != null) {
+                    cursor.close();
+                }
             }
+
             for (int i = 0; i < ids.size(); i++) {
                 final Handler handler = new Handler(Looper.getMainLooper());
                 final int finalI = i;

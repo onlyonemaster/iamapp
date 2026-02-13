@@ -146,14 +146,20 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
         }
 
         mProgressDialog = new ProgressDialog(CBMChoiceListActivity.this);
+
+        // 서버 동기화는 onCreate에서 1회만 실행 (onResume 매번 호출 → 16초 지연 해결)
+        mMessageList.clear();
+        mMessageListSave.clear();
+        saveDefaultMsg();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        mMessageList.clear();
-        mMessageListSave.clear();
-        saveDefaultMsg();
+        // 서브 화면에서 돌아올 때: 로컬 DB에서만 로드 (빠름)
+        if (mAdapter != null) {
+            init();
+        }
     }
 
     @Override
@@ -215,12 +221,31 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
     private void saveDefaultMsg() {
 
         String myPhoneNumber = Utils.getPhoneNumber(this);
+        Log.d("CBMChoiceListActivity", "샘플 메시지 API 호출 시작 - userId: " + mPrefManager.getUseId() + ", phone: " + myPhoneNumber);
+
         RetrofitManager.retrofit(getApplicationContext()).create(Client.class)
                 .getSampleMessage(mPrefManager.getUseId(), mPrefManager.getServerToken(), myPhoneNumber)
                 .enqueue(new ApiCallback<SampleMessageResult>() {
                     @Override
                     public void onSuccess(final SampleMessageResult response) {
+                        Log.d("CBMChoiceListActivity", "샘플 메시지 API 응답 받음");
 
+                        // Null 체크 추가 (2026-02-12 크래시 수정, 샘플 메시지 리스트 표시 문제 수정)
+                        if (response == null) {
+                            Log.e("CBMChoiceListActivity", "샘플 메시지 응답 객체가 null입니다");
+                            init();
+                            return;
+                        }
+
+                        if (response.token_res == null) {
+                            Log.e("CBMChoiceListActivity", "token_res가 null입니다");
+                            init();
+                            return;
+                        }
+
+                        String storedUpdate = Utils.GetStringSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE);
+                        Log.d("CBMChoiceListActivity", "token_res: " + response.token_res + ", items: " + (response.items != null ? response.items.length : "null"));
+                        Log.d("CBMChoiceListActivity", "서버 update: [" + response.update + "], 저장된 update: [" + storedUpdate + "], 일치여부: " + (response.update != null ? response.update.equals(storedUpdate) : "null"));
 
                         if (response.token_res.equals("0")) {
                             AlertDialog.Builder ab = new AlertDialog.Builder(CBMChoiceListActivity.this);
@@ -276,10 +301,14 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                         }
 
                         try {
-                            if (!response.update.equals(Utils.GetStringSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE))) {
+                            // response.update null 체크 추가 (2026-02-12 샘플 메시지 리스트 표시 문제 수정)
+                            if (response.update != null && !response.update.equals(Utils.GetStringSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE))) {
                                 try {
-                                    new Thread(() -> {
+                                    Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
 
+                                    // 1단계: 텍스트 데이터를 먼저 DB에 저장하고 화면에 즉시 표시
+                                    Log.d("CBMChoiceListActivity", "★ 새로운 코드 경로 진입 - 텍스트 먼저 저장 시작");
+                                    new Thread(() -> {
                                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
                                             setDirEmpty(DOWNLOAD_DIR);
 
@@ -291,41 +320,87 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                                         } catch (Exception e) {
                                         }
                                         AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
+
+                                        // 텍스트만으로 CallMsg 객체 생성 후 즉시 DB 저장
+                                        for (int i = 0; i < response.items.length; i++) {
+                                            SampleMessageResult.items msg = response.items[i];
+                                            CallMsg dMsg = new CallMsg();
+                                            dMsg.category = "콜백" + (i + 1);
+                                            dMsg.title = msg.title;
+                                            dMsg.contents = msg.content;
+                                            dMsg.service_state = msg.service_state;
+                                            dMsg.idx = msg.idx;
+                                            dMsg.imgpath = "";
+                                            dMsg.regdate = System.currentTimeMillis() + Integer.parseInt(msg.idx);
+                                            dMsg.updateDate = response.update;
+                                            dMsg.type = msg.type;
+
+                                            // type별 설정
+                                            if (dMsg.type.equals("1")) {
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK1, false);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK4, true);
+                                            } else if (dMsg.type.equals("2")) {
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK5, true);
+                                            } else if (dMsg.type.equals("3")) {
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, true);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK4, true);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK5, true);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
+                                            }
+
+                                            Utils.PutSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE, response.update);
+                                            AppDatabase.getInstance(mContext).getCallMsgDao().insert(dMsg);
+                                        }
+
+                                        // DB에서 저장된 데이터 재조회 (seq 값 포함)
+                                        List<CallMsg> dbMsgs = AppDatabase.getInstance(mContext).getCallMsgDao().getAll();
+
+                                        // 화면에 텍스트 먼저 표시
+                                        Log.d("CBMChoiceListActivity", "★ DB 저장 완료 (" + response.items.length + "건), init() 호출 예정");
+                                        runOnUiThread(() -> {
+                                            Log.d("CBMChoiceListActivity", "★ init() 호출 - 텍스트 표시");
+                                            init();
+
+                                            // 2단계: 이미지를 백그라운드에서 병렬 다운로드
+                                            Log.d("CBMChoiceListActivity", "★ downloadImagesInBackground() 호출 시작");
+                                            downloadImagesInBackground(response.items, dbMsgs);
+                                        });
                                     }).start();
 
-                                    Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
-
-
-                                    Handler handler = new Handler(Looper.getMainLooper());
-                                    handler.post(() -> {
-                                        callPulsCount = 0;
-                                        progress_relative.setVisibility(View.VISIBLE);
-
-                                        itemSize = response.items.length;
-                                        for (int i = 0; i < response.items.length; i++) {
-                                            saveImageCallBack(i, response.items[i], response.update);
-                                        }
-                                    });
-
-
                                 } catch (Exception e) {
+                                    Log.e("CBMChoiceListActivity", "샘플 메시지 다운로드 중 에러", e);
+                                    init();
                                 }
 
 
                             } else {
+                                Log.d("CBMChoiceListActivity", "★ 캐시 사용 - update 값 동일, DB에서 로드");
                                 init();
                             }
                         } catch (Exception e) {
+                            Log.e("CBMChoiceListActivity", "샘플 메시지 처리 중 에러", e);
+                            init();
                         }
 
                     }
 
                     @Override
                     public void onFail(int error, String msg) {
+                        Log.e("CBMChoiceListActivity", "샘플 메시지 API 실패 - error: " + error + ", msg: " + msg);
+                        // 실패 시에도 로컬 데이터 표시
+                        init();
                     }
 
                     @Override
                     public void onTokenError() {
+                        Log.e("CBMChoiceListActivity", "샘플 메시지 API 토큰 에러");
+                        // 토큰 에러 시에도 로컬 데이터 표시
+                        init();
                     }
                 });
     }
@@ -638,6 +713,12 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                 .enqueue(new ApiCallback<DefaultResult>() {
                     @Override
                     public void onSuccess(final DefaultResult response) {
+                        // Null 체크 추가 (2026-02-12 크래시 수정)
+                        if (response == null || response.token_res == null) {
+                            Log.e("CBMChoiceListActivity", "콜백 저장 응답이 null입니다");
+                            return;
+                        }
+
                         Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, regdate);
 
                         if (response.token_res.equals("0")) {
@@ -703,6 +784,63 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                     public void onTokenError() {
                     }
                 });
+    }
+
+    private void downloadImagesInBackground(SampleMessageResult.items[] items, List<CallMsg> dbMsgs) {
+        Log.d("CBMChoiceListActivity", "★ downloadImagesInBackground 시작 - items: " + items.length + ", dbMsgs: " + dbMsgs.size());
+        java.util.concurrent.ExecutorService executor =
+            java.util.concurrent.Executors.newFixedThreadPool(5);
+
+        int imageCount = 0;
+        for (int i = 0; i < items.length; i++) {
+            final SampleMessageResult.items msg = items[i];
+            final int index = i;
+            // idx로 매칭하여 DB의 seq 찾기
+            long targetSeq = -1;
+            for (CallMsg dbMsg : dbMsgs) {
+                if (dbMsg.idx != null && dbMsg.idx.equals(msg.idx)) {
+                    targetSeq = dbMsg.seq;
+                    break;
+                }
+            }
+            final long seq = targetSeq;
+
+            if (msg.image != null && msg.image.length() > 0 && seq > 0) {
+                imageCount++;
+                Log.d("CBMChoiceListActivity", "★ 이미지 다운로드 예약 #" + imageCount + " idx=" + msg.idx + " seq=" + seq + " url=" + msg.image.substring(0, Math.min(50, msg.image.length())));
+                executor.execute(() -> {
+                    try {
+                        String imgUrl = msg.image;
+                        if (imgUrl.contains("http://")) {
+                            imgUrl = imgUrl.replace("http://", "https://");
+                        }
+                        @SuppressLint("StaticFieldLeak") DownloadExUtil downloader = new DownloadExUtil(mContext, imgUrl, (index + 1) + msg.idx + System.currentTimeMillis() + ".png") {
+                            @Override
+                            public void callback(String result) {
+                                Log.d("CBMChoiceListActivity", "★ 이미지 다운로드 완료 seq=" + seq + " path=" + result);
+                                new Thread(() -> {
+                                    AppDatabase.getInstance(mContext).getCallMsgDao().updateImgPath(seq, result);
+                                    runOnUiThread(() -> {
+                                        if (mAdapter != null) {
+                                            mAdapter.updateImagePath(seq, result);
+                                        }
+                                    });
+                                }).start();
+                            }
+
+                            @Override
+                            public void fail(String result) {
+                                Log.d("CBMChoiceListActivity", "Image download failed for idx: " + msg.idx);
+                            }
+                        };
+                        runOnUiThread(() -> downloader.execute());
+                    } catch (Exception e) {
+                        Log.e("CBMChoiceListActivity", "이미지 다운로드 에러", e);
+                    }
+                });
+            }
+        }
+        executor.shutdown();
     }
 
     public void setDirEmpty(String dirName) {

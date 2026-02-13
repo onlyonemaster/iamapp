@@ -18,20 +18,31 @@ import mms5.onepagebook.com.onlyonesms.model.Reservation;
 import mms5.onepagebook.com.onlyonesms.model.Task;
 
 public class RealmManager {
+    private static final String TAG = "RealmManager";
+
     public static void init(Context context) {
         /*File filesDir = context.getFilesDir();
         Log.d("RealmManager", filesDir.getAbsolutePath());*/
         Realm.init(context);
         RealmConfiguration config = new RealmConfiguration.Builder()
-                .deleteRealmIfMigrationNeeded()
-                .allowWritesOnUiThread(true)
+                .name("onlyonesms.realm")
+                .schemaVersion(1)
+                // 마이그레이션 추가 (데이터 보존)
+                .migration((realm, oldVersion, newVersion) -> {
+                    Log.d(TAG, "Migrating from " + oldVersion + " to " + newVersion);
+                    // 향후 스키마 변경 시 여기에 마이그레이션 로직 추가
+                })
+                // UI Thread 쓰기 금지 (ANR 방지)
+                .allowWritesOnUiThread(false)
                 .build();
         Realm.setDefaultConfiguration(config);
     }
 
     public static void writeMessageLog(final String log) {
+        Realm realm = null;
         try {
-            Realm.getDefaultInstance().executeTransaction(new Realm.Transaction() {
+            realm = Realm.getDefaultInstance();
+            realm.executeTransactionAsync(new Realm.Transaction() {
                 @Override
                 public void execute(Realm realm) {
                     MessageLogData messageLogData = realm.createObject(MessageLogData.class);
@@ -40,7 +51,11 @@ public class RealmManager {
                 }
             });
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "writeMessageLog error", e);
+        } finally {
+            if (realm != null && !realm.isClosed()) {
+                realm.close();
+            }
         }
     }
 
@@ -59,19 +74,26 @@ public class RealmManager {
     }
 
     public static void deleteMessageLogs(Realm realm) {
-        realm.executeTransaction(new Realm.Transaction() {
-            @Override
-            public void execute(Realm realm) {
-                realm.delete(MessageLogData.class);
-            }
-        });
+        try {
+            realm.executeTransaction(new Realm.Transaction() {
+                @Override
+                public void execute(Realm realm) {
+                    realm.delete(MessageLogData.class);
+                }
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "deleteMessageLogs error", e);
+            throw e;
+        }
     }
 
     public static void writeLog(final String log) {
         if (MainActivity.HAS_TO_SHOW_LOGS) {
             Log.e("Pumpkin", log);
+            Realm realm = null;
             try {
-                Realm.getDefaultInstance().executeTransaction(new Realm.Transaction() {
+                realm = Realm.getDefaultInstance();
+                realm.executeTransactionAsync(new Realm.Transaction() {
                     @Override
                     public void execute(Realm realm) {
                         LogData logData = realm.createObject(LogData.class);
@@ -80,7 +102,11 @@ public class RealmManager {
                     }
                 });
             } catch (Exception e) {
-                e.printStackTrace();
+                Log.e(TAG, "writeLog error", e);
+            } finally {
+                if (realm != null && !realm.isClosed()) {
+                    realm.close();
+                }
             }
         }
     }
@@ -96,40 +122,53 @@ public class RealmManager {
     }
 
     public static void deleteLogs(Realm realm) {
-        realm.executeTransaction(new Realm.Transaction() {
-            @Override
-            public void execute(Realm realm) {
-                realm.delete(LogData.class);
-            }
-        });
+        try {
+            realm.executeTransaction(new Realm.Transaction() {
+                @Override
+                public void execute(Realm realm) {
+                    realm.delete(LogData.class);
+                }
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "deleteLogs error", e);
+            throw e;
+        }
     }
 
     public static void addReservations(Realm realm, Task task) {
         String reqId = task.reqid;
         int closeTime = task.closeTime();
         ArrayList<ReceiverInfo> receiverInfoList = task.getReceiverInfoList();
-        for(int a= 0; a< receiverInfoList.size(); a++) {
-        }
-        for (int i = 0; i < receiverInfoList.size(); i++) {
-            ReceiverInfo receiverInfo = receiverInfoList.get(i);
-            String title = task.formattedTitle(receiverInfo.rep);
-            String body = task.formattedBody(receiverInfo.rep, receiverInfo.bnc);
-            String resultBody = task.formattedEmailBody(receiverInfo.rep1, body);
-            long delay = task.calculateDelayInMilli(i + 1);
 
-            Reservation reservation = new Reservation();
-            reservation.setIdx(task.getIdx());
-            reservation.setReqid(reqId);
-            reservation.setDelay(delay);
-            reservation.setExpiredTime(closeTime);
-            reservation.setPhoneNumber(receiverInfo.num);
-            reservation.setTitle(title);
-            reservation.setBody(resultBody);
-            reservation.setSent(false);
+        // 트랜잭션을 반복문 밖으로 이동 (성능 개선)
+        realm.beginTransaction();
+        try {
+            for (int i = 0; i < receiverInfoList.size(); i++) {
+                ReceiverInfo receiverInfo = receiverInfoList.get(i);
+                String title = task.formattedTitle(receiverInfo.rep);
+                String body = task.formattedBody(receiverInfo.rep, receiverInfo.bnc);
+                String resultBody = task.formattedEmailBody(receiverInfo.rep1, body);
+                long delay = task.calculateDelayInMilli(i + 1);
 
-            realm.beginTransaction();
-            realm.copyToRealm(reservation);
+                Reservation reservation = new Reservation();
+                reservation.setIdx(task.getIdx());
+                reservation.setReqid(reqId);
+                reservation.setDelay(delay);
+                reservation.setExpiredTime(closeTime);
+                reservation.setPhoneNumber(receiverInfo.num);
+                reservation.setTitle(title);
+                reservation.setBody(resultBody);
+                reservation.setSent(false);
+
+                realm.copyToRealm(reservation);
+            }
             realm.commitTransaction();
+        } catch (Exception e) {
+            if (realm.isInTransaction()) {
+                realm.cancelTransaction();
+            }
+            Log.e(TAG, "addReservations error", e);
+            throw e;
         }
     }
 
@@ -139,8 +178,16 @@ public class RealmManager {
 
     public static void updateReservationState(Realm realm, Reservation reservation, boolean sent) {
         realm.beginTransaction();
-        reservation.setSent(sent);
-        realm.commitTransaction();
+        try {
+            reservation.setSent(sent);
+            realm.commitTransaction();
+        } catch (Exception e) {
+            if (realm.isInTransaction()) {
+                realm.cancelTransaction();
+            }
+            Log.e(TAG, "updateReservationState error", e);
+            throw e;
+        }
     }
 
     public static RealmResults<Reservation> loadNotSentReservations(Realm realm) {
@@ -156,7 +203,15 @@ public class RealmManager {
 
     public static void deleteReservations(Realm realm) {
         realm.beginTransaction();
-        realm.where(Reservation.class).findAll().deleteAllFromRealm();
-        realm.commitTransaction();
+        try {
+            realm.where(Reservation.class).findAll().deleteAllFromRealm();
+            realm.commitTransaction();
+        } catch (Exception e) {
+            if (realm.isInTransaction()) {
+                realm.cancelTransaction();
+            }
+            Log.e(TAG, "deleteReservations error", e);
+            throw e;
+        }
     }
 }

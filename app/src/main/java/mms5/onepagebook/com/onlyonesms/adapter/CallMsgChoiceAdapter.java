@@ -70,11 +70,12 @@ public abstract class CallMsgChoiceAdapter extends RecyclerView.Adapter<CallMsgC
         }
 
         if(item.imgpath != null && item.imgpath.length() > 0) {
+            holder.mIvPhoto.setVisibility(View.VISIBLE);
             Glide.with(mContext)
                     .load(new File(item.imgpath))
                     .into(holder.mIvPhoto);
         } else {
-            holder.mIvPhoto.setImageDrawable(null);
+            holder.mIvPhoto.setVisibility(View.GONE);
         }
 
         if(mChecks.get(position)) {
@@ -190,6 +191,18 @@ public abstract class CallMsgChoiceAdapter extends RecyclerView.Adapter<CallMsgC
         }
 
         notifyDataSetChanged();
+    }
+
+    public void updateImagePath(long seq, String imgpath) {
+        for (int i = 0; i < mItems.size(); i++) {
+            if (mItems.get(i).seq == seq) {
+                mItems.get(i).imgpath = imgpath;
+                final int pos = i;
+                Handler handler = new Handler(Looper.getMainLooper());
+                handler.post(() -> notifyItemChanged(pos));
+                break;
+            }
+        }
     }
 
     public void selected(int pos) {

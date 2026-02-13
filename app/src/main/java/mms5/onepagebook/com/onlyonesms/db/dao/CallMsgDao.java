@@ -39,4 +39,7 @@ public interface CallMsgDao {
 
     @Query("DELETE FROM callmsg ")
     void deleteAll();
+
+    @Query("UPDATE callmsg SET imgpath = :imgpath WHERE seq = :seq")
+    void updateImgPath(long seq, String imgpath);
 }

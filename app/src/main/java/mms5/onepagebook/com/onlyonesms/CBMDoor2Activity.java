@@ -1,9 +1,11 @@
 package mms5.onepagebook.com.onlyonesms;
 
+import android.annotation.SuppressLint;
 import static android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK;
 import static android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.content.ContentUris;
@@ -31,6 +33,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import java.io.File;
 import java.io.UnsupportedEncodingException;
@@ -91,6 +95,11 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
 
     private int callPulsCount = 0;
     private int itemSize = 0;
+
+    // 전화수신 콜백 권한 요청 코드
+    private static final int REQUEST_PERMISSION_CALL_LOG = 9001;
+    // 권한 요청 중인 체크박스 임시 저장 (CHECK2 or CHECK4)
+    private int mPendingCheckboxId = 0;
 
     final Handler handler = new Handler() {
         public void handleMessage(Message msg) {
@@ -266,6 +275,51 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
         }
     }
 
+    @SuppressLint("StaticFieldLeak")
+    private void downloadImagesInBackground(SampleMessageResult.items[] items, List<CallMsg> dbMsgs) {
+        Log.d("CBMDoor2Activity", "★ downloadImagesInBackground - items: " + items.length + ", dbMsgs: " + dbMsgs.size());
+
+        for (int i = 0; i < items.length; i++) {
+            final SampleMessageResult.items msg = items[i];
+            final int index = i;
+            // idx로 매칭하여 DB의 seq 찾기
+            long targetSeq = -1;
+            for (CallMsg dbMsg : dbMsgs) {
+                if (dbMsg.idx != null && dbMsg.idx.equals(msg.idx)) {
+                    targetSeq = dbMsg.seq;
+                    break;
+                }
+            }
+            final long seq = targetSeq;
+
+            if (msg.image != null && msg.image.length() > 0 && seq > 0) {
+                try {
+                    String imgUrl = msg.image;
+                    if (imgUrl.contains("http://")) {
+                        imgUrl = imgUrl.replace("http://", "https://");
+                    }
+                    DownloadExUtil downloader = new DownloadExUtil(mContext, imgUrl, (index + 1) + msg.idx + System.currentTimeMillis() + ".png") {
+                        @Override
+                        public void callback(String result) {
+                            Log.d("CBMDoor2Activity", "★ 이미지 다운로드 완료 seq=" + seq);
+                            new Thread(() -> {
+                                AppDatabase.getInstance(mContext).getCallMsgDao().updateImgPath(seq, result);
+                            }).start();
+                        }
+
+                        @Override
+                        public void fail(String result) {
+                            Log.d("CBMDoor2Activity", "이미지 다운로드 실패 idx=" + msg.idx);
+                        }
+                    };
+                    downloader.execute();
+                } catch (Exception e) {
+                    Log.e("CBMDoor2Activity", "이미지 다운로드 에러", e);
+                }
+            }
+        }
+    }
+
     public void setDirEmpty(String dirName) {
 
         String path = Environment.getExternalStorageDirectory().toString() + File.separator + dirName;
@@ -330,6 +384,19 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
         if (vid == R.id.check1) {
             Utils.PutSharedPreference(mContext, PREF_CHECK1, isChecked);
         } else if (vid == R.id.check2) {
+            // 전화수신선택콜백 ON → READ_CALL_LOG 권한 확인
+            if (isChecked) {
+                if (!checkCallLogPermission()) {
+                    // 권한 없음 → 권한 요청 후 체크박스는 일단 OFF
+                    mCheckBox2.setOnCheckedChangeListener(null);
+                    mCheckBox2.setChecked(false);
+                    mCheckBox2.setOnCheckedChangeListener(this);
+                    mPendingCheckboxId = R.id.check2;
+                    requestCallLogPermission();
+                    return;
+                }
+            }
+
             Utils.PutSharedPreference(mContext, PREF_CHECK2, isChecked);
             if (isChecked) {
                 Utils.PutSharedPreference(mContext, PREF_CHECK4, false);
@@ -338,6 +405,19 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
         } else if (vid == R.id.check3) {
             Utils.PutSharedPreference(mContext, PREF_CHECK3, isChecked);
         } else if (vid == R.id.check4) {
+            // 전화수신자동콜백 ON → READ_CALL_LOG 권한 확인
+            if (isChecked) {
+                if (!checkCallLogPermission()) {
+                    // 권한 없음 → 권한 요청 후 체크박스는 일단 OFF
+                    mCheckBox4.setOnCheckedChangeListener(null);
+                    mCheckBox4.setChecked(false);
+                    mCheckBox4.setOnCheckedChangeListener(this);
+                    mPendingCheckboxId = R.id.check4;
+                    requestCallLogPermission();
+                    return;
+                }
+            }
+
             Utils.PutSharedPreference(mContext, PREF_CHECK4, isChecked);
             if (isChecked) {
                 mLayoutMsgChoice.setVisibility(View.VISIBLE);
@@ -383,6 +463,11 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
                     @Override
                     public void onSuccess(final SampleMessageResult response) {
 
+                        // Null 체크 추가 (2026-02-12 크래시 수정)
+                        if (response == null || response.token_res == null) {
+                            Log.e("CBMDoor2Activity", "샘플 메시지 응답이 null입니다");
+                            return;
+                        }
 
                         if (response.token_res.equals("0")) {
                             AlertDialog.Builder ab = new AlertDialog.Builder(CBMDoor2Activity.this);
@@ -438,52 +523,111 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
                         }
 
                         try {
-                            if (!response.update.equals(Utils.GetStringSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE))) {
+                            // response.update null 체크 추가 (2026-02-12 샘플 메시지 다운로드 문제 수정)
+                            if (response.update != null && !response.update.equals(Utils.GetStringSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE))) {
                                 try {
+                                    Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
+                                    Log.d("CBMDoor2Activity", "★ 새로운 코드 경로 진입 - 텍스트 먼저 저장 시작");
 
+                                    // 1단계: 텍스트 데이터를 먼저 DB에 저장하고 UI 즉시 갱신
+                                    new Thread(() -> {
+                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
+                                            setDirEmpty(DOWNLOAD_DIR);
 
-                                    new Thread(new Runnable() {
-                                        @Override
-                                        public void run() {
+                                        File directory = new File(Environment.getExternalStorageDirectory(), DOWNLOAD_DIR);
+                                        try {
+                                            if (!directory.exists()) {
+                                                directory.mkdirs();
+                                            }
+                                        } catch (Exception e) {
+                                        }
+                                        AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
 
-                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
-                                                setDirEmpty(DOWNLOAD_DIR);
+                                        // 텍스트만으로 CallMsg 객체 생성 후 즉시 DB 저장
+                                        for (int i = 0; i < response.items.length; i++) {
+                                            SampleMessageResult.items msg = response.items[i];
+                                            CallMsg dMsg = new CallMsg();
+                                            dMsg.category = "콜백" + (i + 1);
+                                            dMsg.title = msg.title;
+                                            dMsg.contents = msg.content;
+                                            dMsg.service_state = msg.service_state;
+                                            dMsg.idx = msg.idx;
+                                            dMsg.imgpath = "";
+                                            dMsg.regdate = System.currentTimeMillis() + Integer.parseInt(msg.idx);
+                                            dMsg.updateDate = response.update;
+                                            dMsg.type = msg.type;
 
-                                            File directory = new File(Environment.getExternalStorageDirectory(), DOWNLOAD_DIR);
-                                            try {
-                                                if (!directory.exists()) {
-                                                    directory.mkdirs();
-                                                }
-                                                AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
-                                            } catch (Exception e) {
+                                            // type별 Preference 설정
+                                            if (dMsg.type.equals("1")) {
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK1, false);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK4, true);
+                                            } else if (dMsg.type.equals("2")) {
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK5, true);
+                                            } else if (dMsg.type.equals("3")) {
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, dMsg.regdate);
+                                                Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, true);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK4, true);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK5, true);
+                                                Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
                                             }
 
+                                            Utils.PutSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE, response.update);
+                                            AppDatabase.getInstance(mContext).getCallMsgDao().insert(dMsg);
                                         }
+
+                                        // DB에서 저장된 데이터 재조회 (seq 값 포함)
+                                        List<CallMsg> dbMsgs = AppDatabase.getInstance(mContext).getCallMsgDao().getAll();
+                                        Log.d("CBMDoor2Activity", "★ DB 저장 완료 (" + response.items.length + "건), UI 갱신");
+
+                                        // UI 갱신
+                                        runOnUiThread(() -> {
+                                            // 체크박스 상태 갱신
+                                            for (int i = 0; i < response.items.length; i++) {
+                                                SampleMessageResult.items msg = response.items[i];
+                                                if (msg.type.equals("1")) {
+                                                    mCheckBox1.setChecked(false);
+                                                    mLayoutMsgChoice.setVisibility(View.VISIBLE);
+                                                    mCheckBox4.setOnCheckedChangeListener(null);
+                                                    mCheckBox4.setChecked(true);
+                                                    mCheckBox4.setOnCheckedChangeListener(CBMDoor2Activity.this);
+                                                } else if (msg.type.equals("2")) {
+                                                    mCheckBox2.setChecked(false);
+                                                    mLayoutMsgChoice2.setVisibility(View.VISIBLE);
+                                                    mCheckBox5.setOnCheckedChangeListener(null);
+                                                    mCheckBox5.setChecked(true);
+                                                    mCheckBox5.setOnCheckedChangeListener(CBMDoor2Activity.this);
+                                                } else if (msg.type.equals("3")) {
+                                                    mLayoutMsgChoice.setVisibility(View.VISIBLE);
+                                                    mCheckBox2.setChecked(false);
+                                                    mCheckBox1.setChecked(false);
+                                                    mLayoutMsgChoice2.setVisibility(View.VISIBLE);
+                                                    mCheckBox4.setOnCheckedChangeListener(null);
+                                                    mCheckBox5.setOnCheckedChangeListener(null);
+                                                    mCheckBox4.setChecked(true);
+                                                    mCheckBox5.setChecked(true);
+                                                    mCheckBox4.setOnCheckedChangeListener(CBMDoor2Activity.this);
+                                                    mCheckBox5.setOnCheckedChangeListener(CBMDoor2Activity.this);
+                                                }
+                                            }
+
+                                            // 2단계: 이미지를 백그라운드에서 다운로드
+                                            Log.d("CBMDoor2Activity", "★ 이미지 백그라운드 다운로드 시작");
+                                            downloadImagesInBackground(response.items, dbMsgs);
+                                        });
                                     }).start();
 
-                                    Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
-
-
-                                    Handler handler = new Handler(Looper.getMainLooper());
-                                    handler.post(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            callPulsCount = 0;
-                                            progress_relative.setVisibility(View.VISIBLE);
-
-                                            itemSize = response.items.length;
-                                            for (int i = 0; i < response.items.length; i++) {
-                                                saveImageCallBack(i, response.items[i], response.update);
-                                            }
-                                        }
-                                    });
-
                                 } catch (Exception e) {
+                                    Log.e("CBMDoor2Activity", "샘플 메시지 다운로드 중 에러", e);
                                 }
 
 
                             }
                         } catch (Exception e) {
+                            Log.e("CBMDoor2Activity", "샘플 메시지 처리 중 에러", e);
                         }
 
                     }
@@ -703,6 +847,12 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
                 .enqueue(new ApiCallback<DefaultResult>() {
                     @Override
                     public void onSuccess(DefaultResult response) {
+                        // Null 체크 추가 (2026-02-12 크래시 수정)
+                        if (response == null || response.token_res == null) {
+                            Log.e("CBMDoor2Activity", "콜백 체크 응답이 null입니다");
+                            return;
+                        }
+
                         if (response.token_res.equals("0")) {
                             android.app.AlertDialog.Builder ab = new android.app.AlertDialog.Builder(CBMDoor2Activity.this);
                             ab.setTitle("알림");
@@ -834,6 +984,76 @@ public class CBMDoor2Activity extends AppCompatActivity implements Constants, Vi
                         }
                     });
         } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * READ_CALL_LOG 권한 확인
+     */
+    private boolean checkCallLogPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+        return true; // Android 6.0 미만은 설치 시 권한 자동 부여
+    }
+
+    /**
+     * READ_CALL_LOG 권한 요청
+     */
+    private void requestCallLogPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            new AlertDialog.Builder(this)
+                    .setTitle("통화기록 권한 필요")
+                    .setMessage("전화수신 콜백 기능을 사용하려면 통화기록 권한이 필요합니다.\n\n" +
+                            "※ 이 권한은 전화 수신 시 발신번호를 확인하는 용도로만 사용됩니다.")
+                    .setPositiveButton("권한 허용", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            ActivityCompat.requestPermissions(
+                                    CBMDoor2Activity.this,
+                                    new String[]{Manifest.permission.READ_CALL_LOG},
+                                    REQUEST_PERMISSION_CALL_LOG
+                            );
+                        }
+                    })
+                    .setNegativeButton("취소", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            mPendingCheckboxId = 0;
+                            Toast.makeText(CBMDoor2Activity.this,
+                                    "통화기록 권한이 없으면 전화수신 콜백을 사용할 수 없습니다.",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setCancelable(false)
+                    .show();
+        }
+    }
+
+    /**
+     * 권한 요청 결과 처리
+     */
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        if (requestCode == REQUEST_PERMISSION_CALL_LOG) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // 권한 허용 → 대기 중이던 체크박스 ON
+                if (mPendingCheckboxId == R.id.check2) {
+                    mCheckBox2.setChecked(true);
+                } else if (mPendingCheckboxId == R.id.check4) {
+                    mCheckBox4.setChecked(true);
+                }
+                Toast.makeText(this, "통화기록 권한이 허용되었습니다.", Toast.LENGTH_SHORT).show();
+            } else {
+                // 권한 거부
+                Toast.makeText(this,
+                        "통화기록 권한이 없으면 전화수신 콜백을 사용할 수 없습니다.\n설정에서 권한을 허용해주세요.",
+                        Toast.LENGTH_LONG).show();
+            }
+            mPendingCheckboxId = 0;
         }
     }
 

@@ -168,7 +168,8 @@ public class LogInActivity extends AppCompatActivity implements Constants {
 
         // 기본앱제거, forground service로 구현 by pck
 //        startSMSDetectService();
-        if (webLogin == 1) {
+        boolean explicitLogout = getIntent().getBooleanExtra("EXPLICIT_LOGOUT", false);
+        if (webLogin == 1 && !explicitLogout) {
             checkWebLogin();
         }
     }
@@ -181,8 +182,9 @@ public class LogInActivity extends AppCompatActivity implements Constants {
             if (mFlagMsgBox) finish();
         }
 
+        boolean explicitLogout = getIntent().getBooleanExtra("EXPLICIT_LOGOUT", false);
         int webLogin = mPrefManager.getKeyWebLoginCheck();
-        if (webLogin != 0) {
+        if (webLogin != 0 && !explicitLogout) {
             checkWebLogin();
         }
     }
@@ -347,7 +349,7 @@ public class LogInActivity extends AppCompatActivity implements Constants {
 
     private void checkWebLogin() {
         String webLoginToken = PreferenceManager.getInstance(this).getKeyWebLoginToken();
-        if (webLoginToken != "") {
+        if (webLoginToken != null && !webLoginToken.isEmpty()) {
             goToHomeActivity();
             return;
         }
@@ -436,7 +438,7 @@ public class LogInActivity extends AppCompatActivity implements Constants {
             mPrefManager.setTopics(topics);
 
             Utils.PutSharedPreference(getApplicationContext(), "ID", userInfo.id);
-            CheckTaskService.enqueue(getApplicationContext());
+            CheckTaskService.start(getApplicationContext());
             if (!SyncContactsService.getRunning()) {
                 SyncContactsService.enqueue(getApplicationContext());
             } else {
@@ -615,7 +617,7 @@ public class LogInActivity extends AppCompatActivity implements Constants {
 
             Utils.PutSharedPreference(getApplicationContext(), "ID", userInfo.id);
 
-            CheckTaskService.enqueue(getApplicationContext());
+            CheckTaskService.start(getApplicationContext());
 
             if (!SyncContactsService.getRunning()) {
                 SyncContactsService.enqueue(getApplicationContext());
@@ -727,7 +729,19 @@ public class LogInActivity extends AppCompatActivity implements Constants {
             @Override
             public void onClick(DialogInterface dialogInterface, int i) {
                 dialogInterface.dismiss();
-                ActivityCompat.requestPermissions(LogInActivity.this, Utils.checkPermissionsLogin(LogInActivity.this), REQUEST_PERMISSION);
+                // Google Play 정책: 권한 요청 전 설명 다이얼로그 표시
+                final String[] permissionsToRequest = Utils.checkPermissionsLogin(LogInActivity.this);
+                Utils.showPermissionRationaleDialog(
+                    LogInActivity.this,
+                    permissionsToRequest,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            // 사용자가 "권한 허용" 버튼을 누른 후 실제 권한 요청
+                            ActivityCompat.requestPermissions(LogInActivity.this, permissionsToRequest, REQUEST_PERMISSION);
+                        }
+                    }
+                );
             }
         });
         CommonDialog.show();

@@ -28,6 +28,8 @@ import com.google.android.mms.util_alt.SqliteWrapper;
 
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.HashMap;
 
 import mms5.onepagebook.com.onlyonesms.CBMListActvitity;
 import mms5.onepagebook.com.onlyonesms.R;
@@ -53,6 +55,17 @@ public class OnePageSmsReceiver extends BroadcastReceiver implements Constants {
     private static final String ACTION_RECEIVED = "android.provider.Telephony.SMS_RECEIVED";
     private static final String RECEIVE_NEW_MESSAGE = "android.provider.Telephony.WAP_PUSH_RECEIVED";
     private static final String EXTRA_ERROR_CODE = "errorCode";
+
+    // Queue 방식으로 변경: 동시 다발 SMS 지원 (번호, 텍스트 쌍 저장)
+    private static class SmsData {
+        String number;
+        String text;
+        SmsData(String number, String text) {
+            this.number = number;
+            this.text = text;
+        }
+    }
+    private static final ConcurrentLinkedQueue<SmsData> mSmsQueue = new ConcurrentLinkedQueue<>();
 
 
     public static ContentValues parseReceivedSmsMessage(final Context context, final SmsMessage[] msgs, final int error) {
@@ -169,55 +182,63 @@ public class OnePageSmsReceiver extends BroadcastReceiver implements Constants {
                     number = messages[0].getOriginatingAddress();
                     text = messages[0].getMessageBody();
                     hasToInsert = distinguish(context, message);
+
+                    // Queue에 추가 (동시 다발 SMS 지원)
+                    if (!TextUtils.isEmpty(number)) {
+                        mSmsQueue.offer(new SmsData(number, text != null ? text : ""));
+                        Utils.Log("OnePageSmsReceiver: Added to queue - " + number + " (Queue size: " + mSmsQueue.size() + ")");
+                    }
                 }
 
                 if (hasToInsert) {
-                    insertSms(context, messages, errorCode);
+                    try {
+                        insertSms(context, messages, errorCode);
+                    } catch (Exception e) {
+                        // 기본 SMS 앱이 아닌 경우 SMS Provider 쓰기 실패 가능
+                        Log.w("OnePageSmsReceiver", "insertSms failed: " + e.getMessage());
+                    }
                 }
-
-//                // 2020-01-02 문자 수신되었을때 푸시가 노출되지 않는 오류 수정 - by blas.
-//                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT
-//                        /*&& Telephony.Sms.getDefaultSmsPackage(context).equals(context.getPackageName())*/) {
-//                    spitNotification(context, messages);
-//                }
             }
 
+            // Queue에서 모든 SMS를 꺼내서 콜백 처리
             boolean check1 = Utils.GetBooleanSharedPreference(context, PREF_CHECK1);
-            Log.d("CHECK", "메시지 센드 확인4");
-            if (check1) {
-                Log.d("CHECK", "메시지 센드 확인5");
-                if(Utils.Is010PhoneNumber(number)) {
-                    String userJson = PreferenceManager.getInstance(context).getUseJson();
-                    UserInfo userInfo = GsonManager.getGson().fromJson(userJson, UserInfo.class);
-                    String myNumber = Utils.getPhoneNumber(context);
-                    denyTwoResult(context , userInfo.id , myNumber , number);
-                }
-            }
-
             boolean check5 = Utils.GetBooleanSharedNewPreference(context, PREF_CHECK5);
-            RealmManager.writeLog("OnePageSmsReceiver check 5 -------------");
-            Log.d("CHECK", "메시지 센드 확인6호가인"+ check5);
-            if (check5 && !TextUtils.isEmpty(PreferenceManager.getInstance(context).getUseJson())) {
-                Log.d("CHECK", "메시지 센드 확인6");
-                Utils.Log("OnePageSmsReceiver onReceive: 19");
-                RealmManager.writeLog("OnePageSmsReceiver onReceive: 19");
-                if(Utils.Is010PhoneNumber(number) && !text.contains("[콜백]")) {
-                    Utils.Log("ServiceReceiver start CBMAutoSendService");
+            String useJson = PreferenceManager.getInstance(context).getUseJson();
 
-                    Log.d("CHECK", "메시지 센드 확인632131");
-                    String userJson = PreferenceManager.getInstance(context).getUseJson();
-                    UserInfo userInfo = GsonManager.getGson().fromJson(userJson, UserInfo.class);
-                    String myNumber = Utils.getPhoneNumber(context);
-                    denyResult(context, userInfo.id , myNumber , number);
+            Log.d("CHECK", "메시지 센드 확인4 - Queue size: " + mSmsQueue.size());
+            RealmManager.writeLog("OnePageSmsReceiver check1=" + check1 + " check5=" + check5);
 
-                    /*Intent it = new Intent(context, CBMAutoSendActivity.class);
-                    it.putExtra(EXTRA_SND_NUM, number);
-                    it.putExtra(EXTRA_WHICH, "text");
-                    it.addFlags(FLAG_ACTIVITY_NEW_TASK);
-                    Utils.Log("ServiceReceiver Start CBMAutoSendActivity");
-                    context.startActivity(it);*/
+            int processedCount = 0;
+            while (!mSmsQueue.isEmpty()) {
+                SmsData smsData = mSmsQueue.poll();
+                if (smsData == null || TextUtils.isEmpty(smsData.number)) continue;
+
+                processedCount++;
+                Utils.Log("OnePageSmsReceiver processing [" + processedCount + "] " + smsData.number);
+
+                if (check1 && !TextUtils.isEmpty(useJson)) {
+                    Log.d("CHECK", "메시지 센드 확인5 [" + processedCount + "]");
+                    if(Utils.Is010PhoneNumber(smsData.number)) {
+                        UserInfo userInfo = GsonManager.getGson().fromJson(useJson, UserInfo.class);
+                        String myNumber = Utils.getPhoneNumber(context);
+                        denyTwoResult(context , userInfo.id , myNumber , smsData.number);
+                    }
+                }
+
+                if (check5 && !TextUtils.isEmpty(useJson)) {
+                    Log.d("CHECK", "메시지 센드 확인6 [" + processedCount + "]");
+                    Utils.Log("OnePageSmsReceiver onReceive: 19 [" + processedCount + "]");
+                    RealmManager.writeLog("OnePageSmsReceiver onReceive: 19 [" + processedCount + "] " + smsData.number);
+                    if(Utils.Is010PhoneNumber(smsData.number) && !smsData.text.contains("[콜백]")) {
+                        Utils.Log("ServiceReceiver start CBMAutoSendService [" + processedCount + "]");
+                        Log.d("CHECK", "메시지 센드 확인632131 [" + processedCount + "]");
+                        UserInfo userInfo = GsonManager.getGson().fromJson(useJson, UserInfo.class);
+                        String myNumber = Utils.getPhoneNumber(context);
+                        denyResult(context, userInfo.id , myNumber , smsData.number);
+                    }
                 }
             }
+            Utils.Log("OnePageSmsReceiver: Processed " + processedCount + " SMS messages");
         }
     }
 

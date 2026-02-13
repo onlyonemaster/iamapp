@@ -30,14 +30,20 @@ public class RetrofitManager {
     public static final String URL_SIGN_UP = OnlyOneApplication.getBaseJoinUrl();
     public static final String BASE_URL2 = OnlyOneApplication.getBaseUrl();
 
-    private static Retrofit retrofit = null;
-    private static OkHttpClient client = null;
+    // Thread Safety: volatile 키워드 추가
+    private static volatile Retrofit retrofit = null;
+    private static volatile OkHttpClient client = null;
+    private static volatile PersistentCookieJar cookieJar = null;
 
-    private static PersistentCookieJar cookieJar = null;
+    // 동기화를 위한 락 객체
+    private static final Object lock = new Object();
 
     public static Retrofit retrofit(Context context) {
+        // Double-checked locking 패턴
         if (retrofit == null) {
-            OkHttpClient.Builder httpClient = new OkHttpClient.Builder();
+            synchronized (lock) {
+                if (retrofit == null) {
+                    OkHttpClient.Builder httpClient = new OkHttpClient.Builder();
             httpClient.cookieJar(cookieJar(context));
             httpClient.connectTimeout(120, TimeUnit.SECONDS);
             httpClient.readTimeout(120, TimeUnit.SECONDS);
@@ -66,13 +72,15 @@ public class RetrofitManager {
                 httpClient.addInterceptor(logging);
             }
 
-            client = httpClient.build();
-            retrofit = new Retrofit.Builder()
-                    .baseUrl(bUrl)
-                    .client(client)
-                    .addConverterFactory(ScalarsConverterFactory.create())
-                    .addConverterFactory(GsonConverterFactory.create(GsonManager.getGson()))
-                    .build();
+                    client = httpClient.build();
+                    retrofit = new Retrofit.Builder()
+                            .baseUrl(bUrl)
+                            .client(client)
+                            .addConverterFactory(ScalarsConverterFactory.create())
+                            .addConverterFactory(GsonConverterFactory.create(GsonManager.getGson()))
+                            .build();
+                }
+            }
         }
         return retrofit;
     }
@@ -123,8 +131,13 @@ public class RetrofitManager {
     }
 
     private static PersistentCookieJar cookieJar(Context context) {
+        // Double-checked locking 패턴
         if (cookieJar == null) {
-            cookieJar = new PersistentCookieJar(new SetCookieCache(), new SharedPrefsCookiePersistor(context));
+            synchronized (lock) {
+                if (cookieJar == null) {
+                    cookieJar = new PersistentCookieJar(new SetCookieCache(), new SharedPrefsCookiePersistor(context));
+                }
+            }
         }
         return cookieJar;
     }

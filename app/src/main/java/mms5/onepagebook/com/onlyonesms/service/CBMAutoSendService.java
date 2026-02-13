@@ -10,6 +10,8 @@ import android.os.Looper;
 import android.os.Message;
 import android.text.TextUtils;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -50,12 +52,29 @@ public class CBMAutoSendService implements Constants {
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    // 중복 발송 방지: 번호별 마지막 발송 시간 기록
+    private static final ConcurrentHashMap<String, Long> recentlySentMap = new ConcurrentHashMap<>();
+    private static final long DEDUP_INTERVAL_MS = 30000; // 30초
 
     public static void startWork(Context context, String number, String which) {
-        Intent intent = new Intent(context, CBMAutoSendService.class);
+        // 중복 발송 방지 체크
+        long now = System.currentTimeMillis();
+        Long lastSent = recentlySentMap.get(number);
+        if (lastSent != null && (now - lastSent) < DEDUP_INTERVAL_MS) {
+            Utils.Log("CBMAutoSendService startWork SKIPPED (duplicate within 30s): " + number);
+            RealmManager.writeLog("CBMAutoSendService SKIPPED (duplicate): " + number);
+            return;
+        }
+        recentlySentMap.put(number, now);
+
+        // 오래된 항목 정리 (메모리 누수 방지)
+        for (Map.Entry<String, Long> entry : recentlySentMap.entrySet()) {
+            if ((now - entry.getValue()) > DEDUP_INTERVAL_MS) {
+                recentlySentMap.remove(entry.getKey());
+            }
+        }
+
         Utils.Log("CBMAutoSendService startWork");
-        intent.putExtra(CBMAutoSendService.EXTRA_SND_NUM, number);
-        intent.putExtra(CBMAutoSendService.EXTRA_WHICH, which);
         Utils.Log("CBMAutoSendService startWork => " + number);
         RealmManager.writeLog("CBMAutoSendService startWork => " + number);
         CBMAutoSendService service = new CBMAutoSendService();
@@ -128,24 +147,12 @@ public class CBMAutoSendService implements Constants {
         RealmManager.writeLog("CBMAutoSendService prepareSending");
         sendSettings.setUseSystemSending(true);
         mSendTransaction = new Transaction(mContext, sendSettings);
-        try{
-            ApnUtils.initDefaultApns(mContext, new ApnUtils.OnApnFinishedListener() {
-                @Override
-                public void onFinished() {
-                    com.klinker.android.send_message.Settings sendSettings = new com.klinker.android.send_message.Settings();
-                    sendSettings.setMmsc(mSettings.getMmsc());
-                    sendSettings.setProxy(mSettings.getMmsProxy());
-                    sendSettings.setPort(mSettings.getMmsPort());
-                    sendSettings.setUseSystemSending(true);
 
-                    mSendTransaction = new Transaction(mContext, sendSettings);
-
-                    // Phase 4: AsyncTask → ExecutorService
-                    sendMessage();
-                }
-            });
-        }catch (Exception e) {
-        }
+        // 시스템 발송 모드(setUseSystemSending=true)에서는 APN 초기화 불필요
+        // ApnUtils.initDefaultApns() 콜백이 일부 기기에서 호출되지 않는 문제 해결
+        Utils.Log("CBMAutoSendService sendMessage directly (useSystemSending=true)");
+        RealmManager.writeLog("CBMAutoSendService sendMessage directly");
+        sendMessage();
     }
 
     // Phase 4: AsyncTask → ExecutorService로 교체

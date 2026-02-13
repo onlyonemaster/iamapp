@@ -12,6 +12,23 @@ realm {
 
 def projectName = 'kiam'
 
+// Google Play 정책: API 키 및 민감 정보 보안 강화
+// local.properties에서 민감 정보 로드
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+
+// API 키 (local.properties 또는 환경변수에서 가져오기)
+def iamApiKey = localProperties.getProperty('IAM_API_KEY') ?: System.getenv('IAM_API_KEY') ?: ""
+
+// Keystore 정보 (local.properties 또는 환경변수에서 가져오기)
+def keystoreFile = localProperties.getProperty('KEYSTORE_FILE') ?: System.getenv('KEYSTORE_FILE') ?: "../key_store/key_store.jks"
+def keystorePassword = localProperties.getProperty('KEYSTORE_PASSWORD') ?: System.getenv('KEYSTORE_PASSWORD') ?: ""
+def keyAlias = localProperties.getProperty('KEY_ALIAS') ?: System.getenv('KEY_ALIAS') ?: ""
+def keyPassword = localProperties.getProperty('KEY_PASSWORD') ?: System.getenv('KEY_PASSWORD') ?: ""
+
 android {
     namespace = "mms5.onepagebook.com.onlyonesms"
     compileSdk 35
@@ -19,8 +36,8 @@ android {
         applicationId "mms.onepagebook.com.onlyonesms"
         minSdkVersion 21
         targetSdkVersion 35
-        versionCode 293
-        versionName "2026-0118-3"
+        versionCode 316
+        versionName "2026-0214-3"
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
 
         // 16KB 메모리 페이지 크기 지원
@@ -32,30 +49,34 @@ android {
 
     signingConfigs {
         release {
-            storeFile file('../key_store/key_store.jks')
-            storePassword 'onlyonesms'
-            keyAlias 'onlyonesms'
-            keyPassword 'onlyonesms'
+            storeFile file(keystoreFile)
+            storePassword = keystorePassword
+            setKeyAlias(keyAlias)
+            setKeyPassword(keyPassword)
         }
     }
 
     buildTypes {
         release {
-            // TODO: 보안 강화를 위해 minifyEnabled true로 변경 권장
-            // 변경 시 proguard-rules.pro에 keep 규칙 추가 필요
-            // - Retrofit 모델 클래스
-            // - Realm 모델 클래스
-            // - Room 엔티티 클래스
+            // TODO: ProGuard 규칙 완성 후 minifyEnabled true로 변경
+            // 현재 BroadcastReceiver가 ProGuard에 의해 제거되는 문제 발생
+            // 배포용 백업과 동일하게 임시로 비활성화 (2026-02-12)
             minifyEnabled false
+            shrinkResources false
             debuggable false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
 
-            // Phase 1: API 키 보안 강화
-            buildConfigField "String", "API_KEY", "\"7dff7d66f0ca175b15a23fb4d7e09429\""
+            // Google Play 정책: API 키를 local.properties에서 로드
+            buildConfigField "String", "API_KEY", "\"${iamApiKey}\""
         }
         debug {
-            buildConfigField "String", "API_KEY", "\"7dff7d66f0ca175b15a23fb4d7e09429\""
+            // 디버그 빌드는 난독화 비활성화 (빠른 빌드 및 디버깅)
+            minifyEnabled false
+            debuggable true
+
+            // Google Play 정책: API 키를 local.properties에서 로드
+            buildConfigField "String", "API_KEY", "\"${iamApiKey}\""
         }
     }
 

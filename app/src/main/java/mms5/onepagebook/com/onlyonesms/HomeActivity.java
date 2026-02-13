@@ -237,9 +237,10 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private boolean requestPermissionsCheck(String[] permissionArray ,int Callback) {
+    private boolean requestPermissionsCheck(final String[] permissionArray, final int Callback) {
+        // 2026-02-12: 분산 권한 요청 전략 - 복잡한 다이얼로그 제거, 시스템 팝업만 사용
         if (permissionArray != null && permissionArray.length > 0) {
-            ActivityCompat.requestPermissions(this, permissionArray, Callback);
+            ActivityCompat.requestPermissions(HomeActivity.this, permissionArray, Callback);
             return true;
         }
         return false;
@@ -389,6 +390,11 @@ public class HomeActivity extends AppCompatActivity {
 
         RetrofitManager.retrofitCall(this);
 
+        // WebView 디버깅 활성화 (Chrome DevTools 연결용)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
         mWebView.setWebViewClient(new MyWebViewClient());
         mWebView.setWebChromeClient(new MyWebChromeClient());
         mJavaScriptInterface = new JavaScriptInterface(this);
@@ -463,6 +469,8 @@ public class HomeActivity extends AppCompatActivity {
         if( Utils.GetBooleanSharedCallPreference(this ,  Constants.PREF_SPAM)) {
             alterCallDialog();
         }
+
+        checkNotificationListenerPermission();
 
         if(!mPrefManager.getTopics().isEmpty()) {
             for (String item : mPrefManager.getTopics()) {
@@ -570,10 +578,19 @@ public class HomeActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (mWebView.canGoBack()) {
+        String currentUrl = mWebView.getUrl();
+        Log.d("HomeActivity", "onBackPressed - 현재 URL: " + currentUrl);
+
+        // 구독결제 페이지에서 뒤로가기 시 메인으로 직접 이동
+        if (currentUrl != null && currentUrl.contains("/iam/pay.php")) {
+            Log.d("HomeActivity", "구독결제 페이지 감지 - 메인으로 직접 이동");
+            mWebView.loadUrl("https://" + mPrefManager.getSiteIam() + ".kiam.kr/m");
+        } else if (mWebView.canGoBack()) {
             mWebView.goBack();
+            Log.d("HomeActivity", "WebView 뒤로가기");
         } else {
             super.onBackPressed();
+            Log.d("HomeActivity", "Activity 종료");
         }
     }
 
@@ -835,42 +852,63 @@ public class HomeActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void setLogout() {
-            Log.d("CHECK", "값확인로그아웃");
+            Log.d("CHECK", "값확인로그아웃 - 시작");
+
+            // 백그라운드에서 데이터 초기화 먼저 시작
             new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
+                    try {
+                        // API 로그아웃 호출
+                        HomeActivity.this.setLogout();
+
+                        // DB 삭제
+                        AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
+
+                        // 설정 초기화
+                        mPrefManager.setServerToken("");
+                        mPrefManager.setUserId("");
+                        mPrefManager.setUserJson("");
+                        mPrefManager.setToken("");
+                        mPrefManager.setUserPass("");
+                        mPrefManager.setKeyWebLoginToken("");
+                        mPrefManager.setSiteIam("");
+                        mPrefManager.setCardLink("");
+                        mPrefManager.setTopic("");
+
+                        Utils.PutSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE, "");
+                        Utils.PutSharedPreference(mContext, "MEM_CODE", "");
+                        Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, Long.valueOf(0));
+                        Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, Long.valueOf(0));
+                        Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
+                        Utils.PutSharedPreference(mContext, PREF_CHECK1, false);
+                        Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
+                        Utils.PutSharedPreference(mContext, PREF_CHECK3, false);
+                        Utils.PutSharedPreference(mContext, PREF_CHECK4, false);
+                        Utils.PutSharedPreference(mContext, PREF_CHECK5, false);
+
+                        Log.d("CHECK", "로그아웃 - 데이터 초기화 완료");
+                    } catch (Exception e) {
+                        Log.e("CHECK", "로그아웃 에러: " + e.getMessage());
+                    }
                 }
             }).start();
 
-            setLogout();
+            // UI 스레드에서 즉시 로그인 화면으로 전환
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Log.d("CHECK", "로그아웃 - 화면 전환 시작");
 
-            mPrefManager.setServerToken("");
-            mPrefManager.setUserId("");
-            mPrefManager.setUserJson("");
-            mPrefManager.setToken("");
-            mPrefManager.setUserPass("");
-            mPrefManager.setKeyWebLoginToken("");
-            mPrefManager.setSiteIam("");
-            mPrefManager.setCardLink("");
-            mPrefManager.setTopic("");
-            RetrofitManager.retrofitCall(HomeActivity.this);
-            Utils.PutSharedPreference(mContext, PREF_CB_MSG_CREATE_DATE, "");
-            Utils.PutSharedPreference(HomeActivity.this, "MEM_CODE", "");
+                    // 로그인 화면으로 이동
+                    Intent intent = new Intent(HomeActivity.this, LogInActivity.class);
+                    intent.putExtra("EXPLICIT_LOGOUT", true);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
 
-            Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG, Long.valueOf(0));
-            Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG2, Long.valueOf(0));
-            Utils.PutSharedPreference(mContext, PREF_CB_AUTO_MSG3, false);
-
-            Utils.PutSharedPreference(mContext, PREF_CHECK1, false);
-            Utils.PutSharedPreference(mContext, PREF_CHECK2, false);
-            Utils.PutSharedPreference(mContext, PREF_CHECK3, false);
-            Utils.PutSharedPreference(mContext, PREF_CHECK4, false);
-            Utils.PutSharedPreference(mContext, PREF_CHECK5, false);
-
-            Intent intent = new Intent(HomeActivity.this, LogInActivity.class);
-            startActivity(intent);
-            finish();
+                    // finish()는 호출하지 않음 - FLAG_ACTIVITY_CLEAR_TASK가 자동으로 처리
+                }
+            });
         }
 
         @JavascriptInterface
@@ -936,6 +974,58 @@ public class HomeActivity extends AppCompatActivity {
                 }
             });
         }
+
+        /**
+         * 웹뷰에서 뒤로가기 기능 처리 (2026-02-12 수정)
+         * 구독결제 페이지 등에서 호출되어 이전 페이지로 이동
+         * 구독결제 페이지는 history가 여러 단계 쌓여있어 메인으로 직접 이동
+         */
+        @JavascriptInterface
+        public void goBack() {
+            Log.d("HomeActivity", "goBack() called from JavaScript");
+
+            mWebView.post(() -> {
+                String currentUrl = mWebView.getUrl();
+                Log.d("HomeActivity", "현재 URL: " + currentUrl);
+
+                // 구독결제 페이지에서 호출된 경우 메인으로 직접 이동
+                if (currentUrl != null && currentUrl.contains("/iam/pay.php")) {
+                    Log.d("HomeActivity", "구독결제 페이지 감지 - 메인으로 직접 이동");
+                    mWebView.loadUrl("https://" + mPrefManager.getSiteIam() + ".kiam.kr/m");
+                } else if (mWebView.canGoBack()) {
+                    // 일반 페이지는 뒤로가기
+                    mWebView.goBack();
+                    Log.d("HomeActivity", "WebView 뒤로가기 실행");
+                } else {
+                    // 뒤로갈 페이지가 없으면 홈으로 이동
+                    mWebView.loadUrl("https://kiam.kr/m");
+                    Log.d("HomeActivity", "뒤로갈 페이지 없음. 홈으로 이동");
+                }
+            });
+        }
+
+        /**
+         * Firebase FCM 토큰 업데이트 (2026-02-12 추가)
+         * MainActivity에서 획득한 FCM 토큰을 웹 서버로 전송
+         * @param token Firebase Cloud Messaging 토큰
+         */
+        @JavascriptInterface
+        public void updateFCMToken(String token) {
+            Log.d("HomeActivity", "FCM Token received from app: " + token);
+
+            if (token == null || token.isEmpty()) {
+                Log.w("HomeActivity", "FCM Token이 비어있음");
+                return;
+            }
+
+            // 웹뷰를 통해 서버로 토큰 전송
+            mWebView.post(() -> {
+                String jsCode = "javascript:updateFCMToken('" + token.replace("'", "\\'") + "')";
+                mWebView.evaluateJavascript(jsCode, result -> {
+                    Log.d("HomeActivity", "FCM 토큰 업데이트 JavaScript 실행: " + result);
+                });
+            });
+        }
     }
 
     private class MyWebViewClient extends WebViewClient {
@@ -944,6 +1034,7 @@ public class HomeActivity extends AppCompatActivity {
         public boolean shouldOverrideUrlLoading(WebView view, String url) {
             Utils.Log("shouldOverrideUrlLoading() " + url);
             Log.d("CHECK", "URL체크" + url + "캐시:" +clearCashe);
+
             if (clearCashe) {
                 Log.d("CHECK", "리로드확인");
                 clearCashe = false;
@@ -1143,12 +1234,14 @@ public class HomeActivity extends AppCompatActivity {
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
             loading_linear.setVisibility(View.GONE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (!checkPerCallback() && !mainCallback) {
-                    mainCallback = true;
-                    requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
-                }
-            }
+            // 2026-02-12: 분산 권한 요청 전략 - 로그인 후 자동 권한 요청 제거
+            // 콜백 권한은 사용자가 콜백 기능을 실제로 사용할 때만 요청 (goOnlyOneApp, goCallbackApp 등)
+            // if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            //     if (!checkPerCallback() && !mainCallback) {
+            //         mainCallback = true;
+            //         requestPermissionsCheck(Utils.checkPermissionsCallback(HomeActivity.this) , REQUEST_PERMISSION_CALLBACK);
+            //     }
+            // }
 
             // Phase 10: 명함 프로필 페이지 접속 시 위치기능 알림
             if (url.contains("cur_win=paper_card")) {
@@ -1843,6 +1936,39 @@ public class HomeActivity extends AppCompatActivity {
 
                     }
                 });
+    }
+
+    private boolean isNotificationListenerEnabled() {
+        String enabledListeners = Settings.Secure.getString(
+            getContentResolver(), "enabled_notification_listeners");
+        return enabledListeners != null && enabledListeners.contains(getPackageName());
+    }
+
+    private void checkNotificationListenerPermission() {
+        if (!isNotificationListenerEnabled()) {
+            showNotificationListenerDialog();
+        }
+    }
+
+    private void showNotificationListenerDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("알림 접근 허용 안내")
+            .setMessage("문자수신 자동콜백 기능을 사용하려면 알림 접근 허용이 필요합니다.\n\n설정 화면에서 '아이엠' 앱의 알림 접근을 허용해 주세요.")
+            .setCancelable(false)
+            .setPositiveButton("설정하기", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    Intent intent = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+                    startActivity(intent);
+                }
+            })
+            .setNegativeButton("나중에", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    dialog.dismiss();
+                }
+            })
+            .show();
     }
 
     private void alterCallDialog() {

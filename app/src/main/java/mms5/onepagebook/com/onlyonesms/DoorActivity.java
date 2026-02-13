@@ -49,6 +49,7 @@ import mms5.onepagebook.com.onlyonesms.api.response.DefaultResult;
 import mms5.onepagebook.com.onlyonesms.api.response.LoginResult;
 import mms5.onepagebook.com.onlyonesms.common.Constants;
 import mms5.onepagebook.com.onlyonesms.dialog.CommonDialog;
+import mms5.onepagebook.com.onlyonesms.manager.BatteryOptimizationHelper;
 import mms5.onepagebook.com.onlyonesms.manager.GsonManager;
 import mms5.onepagebook.com.onlyonesms.manager.PreferenceManager;
 import mms5.onepagebook.com.onlyonesms.manager.RealmManager;
@@ -66,6 +67,7 @@ public class DoorActivity extends AppCompatActivity implements Constants {
 
     public static int ACTION_MANAGE_OVERLAY_PERMISSION_REQUEST_CODE = 5469;
     private static final int REQUEST_PERMISSION = 120;
+    private static final int REQUEST_PHONE_PERMISSION = 121;  // 전화번호 권한 요청 (2026-02-12)
 
     private ProgressBar mProgress;
     private AppCompatEditText mEditId;
@@ -176,6 +178,8 @@ public class DoorActivity extends AppCompatActivity implements Constants {
 
         getAppVersion();
 
+        // ===== 2025-01-22 추가: 배터리 최적화 제외 체크 =====
+        BatteryOptimizationHelper.checkAndNotifyBatteryOptimization(this);
 
         // 기본앱제거, forground service로 구현 by pck
         MainActivity.HAS_TO_SHOW_LOGS = true;
@@ -317,17 +321,20 @@ public class DoorActivity extends AppCompatActivity implements Constants {
     }
 
     private void alterDialog() {
-        CommonDialog CommonDialog = new CommonDialog(this);
-        CommonDialog.setCanceledOnTouchOutside(false);
-        CommonDialog.setCancelable(false);
-        CommonDialog.setPositiveButton(new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialogInterface, int i) {
-                dialogInterface.dismiss();
-                ActivityCompat.requestPermissions(DoorActivity.this, Utils.checkPermissionsLogin(DoorActivity.this), REQUEST_PERMISSION);
+        // 2026-02-12: 복잡한 다이얼로그 제거, 연락처 권한만 바로 요청
+        final String[] permissionsToRequest = Utils.checkPermissionsLogin(DoorActivity.this);
+
+        if (permissionsToRequest.length > 0) {
+            // 권한이 필요하면 바로 시스템 팝업 표시
+            ActivityCompat.requestPermissions(DoorActivity.this, permissionsToRequest, REQUEST_PERMISSION);
+        } else {
+            // 권한이 이미 있으면 자동 로그인 진행
+            if (!Utils.IsEmpty(mID)) {
+                signInWithoutPw(mID);
+            } else {
+                autoLogin();
             }
-        });
-        CommonDialog.show();
+        }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.M)
@@ -467,6 +474,25 @@ public class DoorActivity extends AppCompatActivity implements Constants {
                     Toast.makeText(getApplicationContext(), "권한을 설정하지 않으면 , 서비스 이용에 제약이 있습니다.", Toast.LENGTH_SHORT).show();
                     return;
                 }
+            }
+        } else if (requestCode == REQUEST_PHONE_PERMISSION) {
+            // 2026-02-12: 전화번호 권한 요청 결과 처리
+            boolean allGranted = true;
+            for (int grantResult : grantResults) {
+                if (grantResult != PackageManager.PERMISSION_GRANTED) {
+                    allGranted = false;
+                    break;
+                }
+            }
+
+            if (allGranted) {
+                // 권한이 모두 허용되면 로그인 진행
+                signIn(mEditId.getText().toString(), mEditPw.getText().toString());
+            } else {
+                // 권한이 거부되면 로그인 불가 안내
+                Toast.makeText(getApplicationContext(),
+                    "전화번호 권한이 거부되어 로그인할 수 없습니다.",
+                    Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -648,7 +674,7 @@ public class DoorActivity extends AppCompatActivity implements Constants {
 
             RealmManager.writeLog("token:" + response.mem_token);
             Utils.PutSharedPreference(getApplicationContext(), "ID", userInfo.id);
-            CheckTaskService.enqueue(getApplicationContext());
+            CheckTaskService.start(getApplicationContext());
             SyncContactsService.enqueue(getApplicationContext());
             if (!SyncContactsService.getRunning()) {
                 SyncContactsService.enqueue(getApplicationContext());
@@ -834,7 +860,7 @@ public class DoorActivity extends AppCompatActivity implements Constants {
 
             Utils.PutSharedPreference(getApplicationContext(), "ID", userInfo.id);
 
-            CheckTaskService.enqueue(getApplicationContext());
+            CheckTaskService.start(getApplicationContext());
             SyncContactsService.enqueue(getApplicationContext());
             if (!SyncContactsService.getRunning()) {
                 SyncContactsService.enqueue(getApplicationContext());
@@ -964,7 +990,8 @@ public class DoorActivity extends AppCompatActivity implements Constants {
                 hideKeyBoard();
 
                 if (isAllValidInput()) {
-                    signIn(mEditId.getText().toString(), mEditPw.getText().toString());
+                    // 2026-02-12: 분산 권한 요청 - 로그인 시 전화번호 권한 체크
+                    checkAndRequestPhonePermission();
                 }
             }
         });
@@ -977,6 +1004,26 @@ public class DoorActivity extends AppCompatActivity implements Constants {
 
     }
 
+    /**
+     * 전화번호 권한 체크 및 요청 (2026-02-12)
+     * Google Play 정책: 시스템 권한 팝업으로 충분, 커스텀 다이얼로그 제거
+     */
+    private void checkAndRequestPhonePermission() {
+        if (Utils.hasPhonePermissions(this)) {
+            // 권한이 있으면 바로 로그인
+            signIn(mEditId.getText().toString(), mEditPw.getText().toString());
+        } else {
+            // 권한이 없으면 바로 시스템 권한 요청 (커스텀 다이얼로그 제거)
+            String[] permissions = Utils.checkPhonePermissions(DoorActivity.this);
+            if (permissions.length > 0) {
+                ActivityCompat.requestPermissions(
+                    DoorActivity.this,
+                    permissions,
+                    REQUEST_PHONE_PERMISSION
+                );
+            }
+        }
+    }
 
     private void alterOverlayDialog() {
 
@@ -1013,6 +1060,13 @@ public class DoorActivity extends AppCompatActivity implements Constants {
 
         try {
             String phoneNumber = Utils.getPhoneNumber(getApplicationContext());
+
+            // 2026-02-12: 전화번호 권한 체크 - 권한이 없으면 동기화 건너뛰기
+            if (TextUtils.isEmpty(phoneNumber)) {
+                RealmManager.writeLog("syncContacts: 전화번호 권한 없음, 동기화 건너뛰기");
+                return;
+            }
+
             String id = Utils.GetStringSharedPreference(getApplicationContext(), "ID");
 
             DefaultResult response = RetrofitManager.retrofit(getApplicationContext())

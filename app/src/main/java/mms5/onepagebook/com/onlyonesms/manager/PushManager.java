@@ -19,22 +19,23 @@ import mms5.onepagebook.com.onlyonesms.R;
 import mms5.onepagebook.com.onlyonesms.util.GroupNoticiation;
 
 public class PushManager {
-    public static final String CHANNEL_SERVICE_ID = "mms5.onepagebook.com.onlyonesms.service.TaskHandlerService";
-    public static final String CHANNEL_SERVICE_CHANNEL = "mms5.onepagebook.com.onlyonesms.service.TaskHandlerService.Channel";
+    // Google Play 정책: 간단하고 명확한 채널 ID 사용
+    public static final String CHANNEL_SERVICE_ID = "iam_service";
+    public static final String CHANNEL_SERVICE_CHANNEL = "iam_service_channel";
 
     public static void createChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channelService = new NotificationChannel(CHANNEL_SERVICE_ID,
-                    context.getString(R.string.app_name),
+                    context.getString(R.string.notification_channel_service_name),
                     NotificationManager.IMPORTANCE_DEFAULT);
-            channelService.setDescription(context.getString(R.string.app_name));
+            channelService.setDescription(context.getString(R.string.notification_channel_service_description));
             channelService.setLightColor(Color.BLUE);
             channelService.setShowBadge(false);
             channelService.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
             getManager(context).createNotificationChannel(channelService);
 
             NotificationChannel channelMessage = new NotificationChannel(context.getString(R.string.default_notification_channel_id),
-                    context.getString(R.string.app_name),
+                    context.getString(R.string.notification_channel_messages_name),
                     NotificationManager.IMPORTANCE_DEFAULT);
             channelMessage.setDescription(context.getString(R.string.notification_channel_alarm_description));
             channelMessage.setLightColor(Color.BLUE);

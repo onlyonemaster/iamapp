@@ -41,6 +41,10 @@ public interface Constants {
     String LAST_TEL = "onlyonesms.pref.last_tel";
     String LAST_TEL_INCOMING = "onlyonesms.pref.last_tel_incoming";
 
+    // 2채널 전화수신 콜백: NotificationListener → ServiceReceiver 전달용
+    String PREF_NOTIFICATION_INCOMING_NUMBER = "onlyonesms.pref.notification_incoming_number";
+    String PREF_NOTIFICATION_INCOMING_TIME = "onlyonesms.pref.notification_incoming_time";
+
     String PREF_CB_SENT_NUM = "onlyonesms.pref.cbsentnum";
     String PREF_CB_SENT_TIME = "onlyonesms.pref.cbmsenttime";
 
