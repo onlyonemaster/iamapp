@@ -15,3 +15,14 @@
 *.apk
 *.ap_
 *.aab
+
+# Backup files
+*.backup
+*.backup_*
+
+# Build logs
+build.log
+build_log.txt
+build_output.txt
+rebuild_log.txt
+*_log.txt
