@@ -97,7 +97,10 @@ public class RetrofitManager {
 //        String bUrl = "https://nm.kiam.kr";
         String bUrl;
         try {
-            if(prefManager.getSiteIam() !=null && !prefManager.getSiteIam().isEmpty()) {
+            // 개발 모드가 활성화되면 최우선으로 개발 서버에 연결
+            if (prefManager.isDevMode()) {
+                bUrl = "https://dev.kiam.kr";
+            } else if(prefManager.getSiteIam() !=null && !prefManager.getSiteIam().isEmpty()) {
                 if(prefManager.getSiteIam().equals("kiam")) {
                     bUrl = "https://www.kiam.kr";
                 }else {

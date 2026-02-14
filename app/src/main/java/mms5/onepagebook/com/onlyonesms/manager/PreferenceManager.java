@@ -44,6 +44,7 @@ public class PreferenceManager {
     // Phase 10: 위치 기능 관련 설정
     private static final String KEY_LOCATION_FEATURE_ENABLED = "com.onlyonesms.PreferenceManager.location_feature_enabled";
     private static final String KEY_HAS_SEEN_LOCATION_DIALOG = "com.onlyonesms.PreferenceManager.has_seen_location_dialog";
+    private static final String KEY_DEV_MODE = "com.onlyonesms.PreferenceManager.dev_mode";
 
     private static SharedPreferences pref;
     // Phase 3: 민감한 데이터용 암호화된 SharedPreferences
@@ -349,5 +350,23 @@ public class PreferenceManager {
      */
     public long getLong(String key, long defaultValue) {
         return pref.getLong(key, defaultValue);
+    }
+
+    /**
+     * 개발 모드 여부 조회
+     * @return 개발 모드 활성화 여부 (기본값: false)
+     */
+    public boolean isDevMode() {
+        return pref.getBoolean(KEY_DEV_MODE, false);
+    }
+
+    /**
+     * 개발 모드 설정
+     * @param isDevMode 개발 모드 활성화 여부
+     */
+    public void setDevMode(boolean isDevMode) {
+        SharedPreferences.Editor editor = pref.edit();
+        editor.putBoolean(KEY_DEV_MODE, isDevMode);
+        editor.apply();
     }
 }

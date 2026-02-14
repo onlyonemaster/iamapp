@@ -59,6 +59,7 @@ import mms5.onepagebook.com.onlyonesms.util.Utils;
  **/
 public class LogInActivity extends AppCompatActivity implements Constants {
     private static final int REQUEST_PERMISSION = 120;
+    private static final long VERSION_TAP_TIMEOUT = 1000; // 1초 이내 탭
 
     private ProgressBar mProgress;
     private AppCompatEditText mEditId;
@@ -75,6 +76,11 @@ public class LogInActivity extends AppCompatActivity implements Constants {
     private Context mContext;
     private String mID;
     private ArrayList<Long> mContactId = new ArrayList<>();
+
+    // 개발 모드 토글을 위한 변수
+    private android.widget.TextView mTvVersion;
+    private int mVersionTapCount = 0;
+    private long mLastVersionTapTime = 0;
 
     @RequiresApi(api = Build.VERSION_CODES.M)
     @Override
@@ -148,6 +154,16 @@ public class LogInActivity extends AppCompatActivity implements Constants {
         }
 
         hideKeyBoard();
+
+        // 버전 정보 표시 및 개발 모드 토글 설정
+        mTvVersion = findViewById(R.id.tv_version);
+        updateVersionText();
+        mTvVersion.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                handleVersionTap();
+            }
+        });
 
         mFlagMsgBox = false;
         mResumeCnt = 0;
@@ -946,6 +962,56 @@ public class LogInActivity extends AppCompatActivity implements Constants {
             alert.show();
         }
 
+    }
+
+    /**
+     * 버전 텍스트 업데이트
+     */
+    private void updateVersionText() {
+        String version = Utils.getAppVersion(this);
+        String text = "버전: " + version;
+
+        if (mPrefManager.isDevMode()) {
+            text += " [개발환경 모드]";
+        }
+
+        mTvVersion.setText(text);
+    }
+
+    /**
+     * 버전 텍스트 탭 처리 (1초 이내 3회 탭 시 개발 모드 토글)
+     */
+    private void handleVersionTap() {
+        long currentTime = System.currentTimeMillis();
+
+        // 이전 탭으로부터 1초 이상 경과했으면 카운트 초기화
+        if (currentTime - mLastVersionTapTime > VERSION_TAP_TIMEOUT) {
+            mVersionTapCount = 0;
+        }
+
+        mVersionTapCount++;
+        mLastVersionTapTime = currentTime;
+
+        // 3회 탭 감지
+        if (mVersionTapCount >= 3) {
+            // 개발 모드 토글
+            boolean newDevMode = !mPrefManager.isDevMode();
+            mPrefManager.setDevMode(newDevMode);
+
+            // 버전 텍스트 업데이트
+            updateVersionText();
+
+            // Toast 메시지
+            String message = newDevMode ? "개발 서버로 연결됩니다." : "운영 서버로 연결됩니다.";
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+
+            // RetrofitManager 재초기화
+            RetrofitManager.retrofitCall(getApplicationContext());
+
+            // 카운트 초기화
+            mVersionTapCount = 0;
+            mLastVersionTapTime = 0;
+        }
     }
 }
 

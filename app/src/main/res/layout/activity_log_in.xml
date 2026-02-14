@@ -290,4 +290,15 @@
         </FrameLayout>
     </ScrollView>
 
+    <TextView
+        android:id="@+id/tv_version"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:gravity="center"
+        android:textColor="#FF0000"
+        android:textSize="12sp"
+        android:background="#FFDDDD"
+        android:text="버전: 로딩중..." />
+
 </LinearLayout>
