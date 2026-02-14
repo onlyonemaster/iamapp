@@ -36,8 +36,8 @@ android {
         applicationId "mms.onepagebook.com.onlyonesms"
         minSdkVersion 21
         targetSdkVersion 35
-        versionCode 316
-        versionName "2026-0214-3"
+        versionCode 317
+        versionName "2026-0214-4"
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
 
         // 16KB 메모리 페이지 크기 지원
@@ -58,11 +58,10 @@ android {
 
     buildTypes {
         release {
-            // TODO: ProGuard 규칙 완성 후 minifyEnabled true로 변경
-            // 현재 BroadcastReceiver가 ProGuard에 의해 제거되는 문제 발생
-            // 배포용 백업과 동일하게 임시로 비활성화 (2026-02-12)
-            minifyEnabled false
-            shrinkResources false
+            // ProGuard 활성화: 코드 난독화, 최적화, 축소 (2026-02-14)
+            // proguard-rules.pro에 모든 필수 컴포넌트 보호 규칙 완성됨
+            minifyEnabled true
+            shrinkResources true
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
