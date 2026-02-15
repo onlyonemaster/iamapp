@@ -69,12 +69,14 @@ public abstract class CallMsgChoiceAdapter extends RecyclerView.Adapter<CallMsgC
             holder.mTvMessage.setText(item.contents);
         }
 
+        // 로컬 파일 경로가 있으면 이미지 표시
         if(item.imgpath != null && item.imgpath.length() > 0) {
             holder.mIvPhoto.setVisibility(View.VISIBLE);
             Glide.with(mContext)
                     .load(new File(item.imgpath))
                     .into(holder.mIvPhoto);
         } else {
+            // 아직 다운로드 안 됨 - 숨김
             holder.mIvPhoto.setVisibility(View.GONE);
         }
 

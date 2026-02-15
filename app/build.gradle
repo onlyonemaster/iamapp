@@ -36,8 +36,8 @@ android {
         applicationId "mms.onepagebook.com.onlyonesms"
         minSdkVersion 21
         targetSdkVersion 35
-        versionCode 317
-        versionName "2026-0214-4"
+        versionCode 320
+        versionName "2026-0215-2"
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
 
         // 16KB 메모리 페이지 크기 지원

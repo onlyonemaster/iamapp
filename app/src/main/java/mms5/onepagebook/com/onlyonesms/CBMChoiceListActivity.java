@@ -321,7 +321,7 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                                         }
                                         AppDatabase.getInstance(mContext).getCallMsgDao().deleteAll();
 
-                                        // 텍스트만으로 CallMsg 객체 생성 후 즉시 DB 저장
+                                        // 텍스트만 먼저 DB에 저장 (이미지는 나중에)
                                         for (int i = 0; i < response.items.length; i++) {
                                             SampleMessageResult.items msg = response.items[i];
                                             CallMsg dMsg = new CallMsg();
@@ -330,7 +330,7 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                                             dMsg.contents = msg.content;
                                             dMsg.service_state = msg.service_state;
                                             dMsg.idx = msg.idx;
-                                            dMsg.imgpath = "";
+                                            dMsg.imgpath = ""; // 나중에 다운로드 후 업데이트
                                             dMsg.regdate = System.currentTimeMillis() + Integer.parseInt(msg.idx);
                                             dMsg.updateDate = response.update;
                                             dMsg.type = msg.type;
@@ -366,9 +366,9 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                                             Log.d("CBMChoiceListActivity", "★ init() 호출 - 텍스트 표시");
                                             init();
 
-                                            // 2단계: 이미지를 백그라운드에서 병렬 다운로드
-                                            Log.d("CBMChoiceListActivity", "★ downloadImagesInBackground() 호출 시작");
-                                            downloadImagesInBackground(response.items, dbMsgs);
+                                            // 화면 순서대로 이미지 다운로드 (화면에 보이는 것 우선)
+                                            Log.d("CBMChoiceListActivity", "★ 화면 순서 우선 다운로드 시작");
+                                            downloadImagesByScreenOrder(response.items);
                                         });
                                     }).start();
 
@@ -381,6 +381,25 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                             } else {
                                 Log.d("CBMChoiceListActivity", "★ 캐시 사용 - update 값 동일, DB에서 로드");
                                 init();
+
+                                // 캐시 모드에서도 이미지가 없는 항목이 있으면 다운로드
+                                new Thread(() -> {
+                                    List<CallMsg> dbMsgs = AppDatabase.getInstance(mContext).getCallMsgDao().getAll();
+                                    boolean needDownload = false;
+                                    for (CallMsg msg : dbMsgs) {
+                                        if (msg.imgpath == null || msg.imgpath.isEmpty()) {
+                                            needDownload = true;
+                                            break;
+                                        }
+                                    }
+
+                                    if (needDownload && response.items != null && response.items.length > 0) {
+                                        Log.d("CBMChoiceListActivity", "★ 캐시 모드지만 imgpath 비어있음 - 화면 순서 우선 다운로드 시작");
+                                        runOnUiThread(() -> downloadImagesByScreenOrder(response.items));
+                                    } else {
+                                        Log.d("CBMChoiceListActivity", "★ 캐시 모드 - 모든 이미지 이미 다운로드됨");
+                                    }
+                                }).start();
                             }
                         } catch (Exception e) {
                             Log.e("CBMChoiceListActivity", "샘플 메시지 처리 중 에러", e);
@@ -784,6 +803,112 @@ public class CBMChoiceListActivity extends AppCompatActivity implements Constant
                     public void onTokenError() {
                     }
                 });
+    }
+
+    /**
+     * 화면 순서대로 이미지 다운로드 (화면에 보이는 것 우선)
+     */
+    @SuppressLint("StaticFieldLeak")
+    private void downloadImagesByScreenOrder(final SampleMessageResult.items[] items) {
+        new Thread(() -> {
+            try {
+                // Adapter에 표시된 순서대로 DB 조회 (화면 순서)
+                List<CallMsg> screenOrderMsgs = AppDatabase.getInstance(mContext).getCallMsgDao().getAll();
+
+                if (screenOrderMsgs == null || screenOrderMsgs.isEmpty()) {
+                    Log.d("CBMChoiceListActivity", "DB에 데이터 없음");
+                    return;
+                }
+
+                Log.d("CBMChoiceListActivity", "★ 화면 순서 다운로드 - 총 " + screenOrderMsgs.size() + "개");
+
+                // API items를 Map으로 변환 (idx를 키로)
+                java.util.Map<String, SampleMessageResult.items> itemsMap = new java.util.HashMap<>();
+                for (SampleMessageResult.items item : items) {
+                    itemsMap.put(item.idx, item);
+                }
+
+                // 우선순위 1: 화면에 보이는 첫 15개
+                int priorityCount = Math.min(15, screenOrderMsgs.size());
+                java.util.concurrent.ExecutorService priorityExecutor =
+                    java.util.concurrent.Executors.newFixedThreadPool(3);
+
+                Log.d("CBMChoiceListActivity", "★ 우선순위 다운로드 시작: 0~" + (priorityCount-1));
+                for (int i = 0; i < priorityCount; i++) {
+                    final CallMsg dbMsg = screenOrderMsgs.get(i);
+                    final SampleMessageResult.items apiItem = itemsMap.get(dbMsg.idx);
+                    final int position = i;
+
+                    if (apiItem != null && apiItem.image != null && apiItem.image.length() > 0) {
+                        priorityExecutor.execute(() -> downloadSingleImage(dbMsg, apiItem, position, true));
+                    }
+                }
+                priorityExecutor.shutdown();
+
+                // 우선순위 2: 나머지 (백그라운드)
+                if (screenOrderMsgs.size() > priorityCount) {
+                    java.util.concurrent.ExecutorService backgroundExecutor =
+                        java.util.concurrent.Executors.newFixedThreadPool(2);
+
+                    Log.d("CBMChoiceListActivity", "★ 백그라운드 다운로드 시작: " + priorityCount + "~" + (screenOrderMsgs.size()-1));
+                    for (int i = priorityCount; i < screenOrderMsgs.size(); i++) {
+                        final CallMsg dbMsg = screenOrderMsgs.get(i);
+                        final SampleMessageResult.items apiItem = itemsMap.get(dbMsg.idx);
+                        final int position = i;
+
+                        if (apiItem != null && apiItem.image != null && apiItem.image.length() > 0) {
+                            backgroundExecutor.execute(() -> downloadSingleImage(dbMsg, apiItem, position, false));
+                        }
+                    }
+                    backgroundExecutor.shutdown();
+                }
+
+            } catch (Exception e) {
+                Log.e("CBMChoiceListActivity", "화면 순서 다운로드 에러", e);
+            }
+        }).start();
+    }
+
+    /**
+     * 단일 이미지 다운로드
+     */
+    @SuppressLint("StaticFieldLeak")
+    private void downloadSingleImage(CallMsg dbMsg, SampleMessageResult.items apiItem, int position, boolean isPriority) {
+        try {
+            String imgUrl = apiItem.image;
+            if (imgUrl.contains("http://")) {
+                imgUrl = imgUrl.replace("http://", "https://");
+            }
+
+            String priority = isPriority ? "[우선]" : "[백그라운드]";
+            Log.d("CBMChoiceListActivity", "★ " + priority + " 다운로드 시작 #" + position + " idx=" + dbMsg.idx);
+
+            final String finalUrl = imgUrl;
+            DownloadExUtil downloader = new DownloadExUtil(mContext, finalUrl,
+                (position + 1) + dbMsg.idx + System.currentTimeMillis() + ".png") {
+                @Override
+                public void callback(String result) {
+                    Log.d("CBMChoiceListActivity", "★ " + priority + " 다운로드 완료 #" + position + " seq=" + dbMsg.seq);
+                    new Thread(() -> {
+                        AppDatabase.getInstance(mContext).getCallMsgDao().updateImgPath(dbMsg.seq, result);
+                        runOnUiThread(() -> {
+                            if (mAdapter != null) {
+                                mAdapter.updateImagePath(dbMsg.seq, result);
+                            }
+                        });
+                    }).start();
+                }
+
+                @Override
+                public void fail(String result) {
+                    Log.e("CBMChoiceListActivity", priority + " 다운로드 실패 #" + position + " idx=" + dbMsg.idx);
+                }
+            };
+            runOnUiThread(() -> downloader.execute());
+
+        } catch (Exception e) {
+            Log.e("CBMChoiceListActivity", "이미지 다운로드 에러", e);
+        }
     }
 
     private void downloadImagesInBackground(SampleMessageResult.items[] items, List<CallMsg> dbMsgs) {
